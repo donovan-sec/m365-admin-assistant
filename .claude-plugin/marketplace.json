@@ -1,0 +1,17 @@
+{
+  "name": "donovan-sec",
+  "description": "Security-first Microsoft 365 admin skills for Claude, built on PowerShell. Read-only by default, least privilege per skill.",
+  "owner": {
+    "name": "Donovan Farrell",
+    "url": "https://donovan-farrell.com"
+  },
+  "plugins": [
+    {
+      "name": "m365-admin",
+      "source": "./plugins/m365-admin",
+      "description": "Chat-driven Microsoft 365 tenant audits (sign-ins, mailboxes, guests and more) powered by Exchange Online and Microsoft Graph PowerShell.",
+      "category": "security",
+      "keywords": ["microsoft-365", "entra-id", "exchange-online", "powershell", "audit", "iam"]
+    }
+  ]
+}

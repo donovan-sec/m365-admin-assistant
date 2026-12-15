@@ -1,0 +1,13 @@
+{
+  "name": "m365-admin",
+  "description": "Chat-driven Microsoft 365 tenant audits (sign-ins, mailboxes, guests and more) powered by Exchange Online and Microsoft Graph PowerShell.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Donovan Farrell",
+    "url": "https://donovan-farrell.com"
+  },
+  "homepage": "https://github.com/donovan-sec/m365-admin-skills",
+  "repository": "https://github.com/donovan-sec/m365-admin-skills",
+  "license": "MIT",
+  "keywords": ["microsoft-365", "entra-id", "exchange-online", "powershell", "audit", "iam"]
+}
