@@ -87,7 +87,11 @@ function ConvertTo-CsvSafeRecord {
     .DESCRIPTION
       Tenant data such as user agents is attacker controlled. A value starting with
       = + - @ tab or carriage return would run as a formula when the CSV is opened in
-      Excel, so it gets a leading apostrophe. Non-string values pass through unchanged.
+      Excel, so it gets a leading apostrophe.
+
+      DateTime values are written as ISO 8601 UTC (2026-12-01T14:00:00Z). The default
+      Export-Csv format has no zone marker, so a spreadsheet would read it as local time.
+      Other non-string values pass through unchanged.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory, ValueFromPipeline)][object]$InputObject)
@@ -95,7 +99,10 @@ function ConvertTo-CsvSafeRecord {
         $safe = [ordered]@{}
         foreach ($p in $InputObject.PSObject.Properties) {
             $v = $p.Value
-            if ($v -is [string] -and $v -match '^[=+\-@\t\r]') { $v = "'" + $v }
+            if ($v -is [datetime]) {
+                $v = (ConvertTo-UtcDateTime -Value $v).ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
+            }
+            elseif ($v -is [string] -and $v -match '^[=+\-@\t\r]') { $v = "'" + $v }
             $safe[$p.Name] = $v
         }
         [pscustomobject]$safe

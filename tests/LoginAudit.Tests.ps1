@@ -94,8 +94,19 @@ Describe 'ConvertTo-CsvSafeRecord' {
         $e.UserAgent   | Should -Be 'Mozilla/5.0'
         $e.ClientIP    | Should -Be '203.0.113.10'
         $e.ErrorNumber | Should -BeOfType [int]
-        $e.TimeUtc     | Should -BeOfType [datetime]
         $e.Succeeded   | Should -BeTrue
+    }
+
+    It 'writes timestamps as ISO 8601 UTC so a spreadsheet never reads them as local time' {
+        $e = New-FakeRecord -Operation 'UserLoggedIn' -Ip '203.0.113.10' -Time '2026-12-01T14:00:00' |
+            ConvertFrom-LoginAuditRecord | ConvertTo-CsvSafeRecord
+        $e.TimeUtc | Should -Be '2026-12-01T14:00:00Z'
+    }
+
+    It 'converts a local DateTime to UTC before formatting it' {
+        $local = [datetime]::SpecifyKind([datetime]'2026-12-01T08:00:00', [DateTimeKind]::Local)
+        $e = [pscustomobject]@{ TimeUtc = $local } | ConvertTo-CsvSafeRecord
+        $e.TimeUtc | Should -Be ($local.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
     }
 
     It 'keeps column order so the CSV layout is stable' {

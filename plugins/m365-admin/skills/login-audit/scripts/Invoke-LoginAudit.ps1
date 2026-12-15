@@ -108,8 +108,9 @@ New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 if ($isDefaultDir -and -not $IsWindows) { & chmod 700 $OutputDirectory }
 
 $safeName = $UserPrincipalName -replace '[^A-Za-z0-9._-]', '_'
-$csvPath  = Join-Path $OutputDirectory ("login-audit_{0}_{1:yyyyMMdd-HHmm}.csv" -f $safeName, (Get-Date))
-New-Item -ItemType File -Path $csvPath -Force | Out-Null
+$csvPath  = Join-Path $OutputDirectory ("login-audit_{0}_{1:yyyyMMddTHHmmssZ}.csv" -f $safeName, (Get-Date).ToUniversalTime())
+# No -Force: a name collision fails loudly instead of overwriting an earlier report
+New-Item -ItemType File -Path $csvPath | Out-Null
 if (-not $IsWindows) { & chmod 600 $csvPath }
 @($events) | ConvertTo-CsvSafeRecord | Export-Csv -Path $csvPath -Encoding utf8
 
