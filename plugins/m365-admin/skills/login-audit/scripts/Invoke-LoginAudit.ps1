@@ -18,7 +18,9 @@
   How far back to search, 1 to 180. Default 30.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ./reports
+  Where the CSV is written. Default ~/.m365-admin-skills/reports, a per user folder
+  outside any project so sign-in data can't be committed to a repo by accident.
+  On macOS and Linux the default folder is set to 700 and every CSV to 600.
 
 .PARAMETER AdminUPN
   Optional admin account to use for the interactive Exchange Online sign-in.
@@ -36,7 +38,7 @@ param(
     [ValidateRange(1, 180)]
     [int]$Days = 30,
 
-    [string]$OutputDirectory = (Join-Path (Get-Location) 'reports'),
+    [string]$OutputDirectory = (Join-Path $HOME '.m365-admin-skills' 'reports'),
 
     [string]$AdminUPN
 )
@@ -50,7 +52,11 @@ if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
 }
 Import-Module ExchangeOnlineManagement
 
-$connected = Get-ConnectionInformation -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Connected' }
+$connected = Get-ConnectionInformation -ErrorAction SilentlyContinue |
+    Where-Object { $_.State -eq 'Connected' } | Select-Object -First 1
+if ($connected -and $AdminUPN -and $connected.UserPrincipalName -ne $AdminUPN) {
+    throw "An Exchange Online session is already open as $($connected.UserPrincipalName), not $AdminUPN. Run Disconnect-ExchangeOnline first, or drop -AdminUPN."
+}
 if (-not $connected) {
     $connectParams = @{ ShowBanner = $false }
     if ($AdminUPN) { $connectParams.UserPrincipalName = $AdminUPN }
@@ -87,22 +93,33 @@ do {
     }
 } while ($batch -and $raw.Count -lt $expected -and $raw.Count -lt 50000)
 
+# A short read must never look like a clean result
+$retrieval = Get-AuditRetrievalStatus -Retrieved $raw.Count -Expected $expected
+
 # 4. Flatten, de-duplicate, sort
 $events = $raw |
     Sort-Object Identity -Unique |
     ConvertFrom-LoginAuditRecord |
     Sort-Object TimeUtc
 
-# 5. Write the CSV and print the summary
+# 5. Write the CSV (owner only, formulas neutralized) and print the summary
+$isDefaultDir = -not $PSBoundParameters.ContainsKey('OutputDirectory')
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+if ($isDefaultDir -and -not $IsWindows) { & chmod 700 $OutputDirectory }
+
 $safeName = $UserPrincipalName -replace '[^A-Za-z0-9._-]', '_'
 $csvPath  = Join-Path $OutputDirectory ("login-audit_{0}_{1:yyyyMMdd-HHmm}.csv" -f $safeName, (Get-Date))
-@($events) | Export-Csv -Path $csvPath -NoTypeInformation -Encoding utf8
+New-Item -ItemType File -Path $csvPath -Force | Out-Null
+if (-not $IsWindows) { & chmod 600 $csvPath }
+@($events) | ConvertTo-CsvSafeRecord | Export-Csv -Path $csvPath -Encoding utf8
 
 $summary = Get-LoginAuditSummary -UserPrincipalName $UserPrincipalName -Days $Days -Events @($events)
+$summary | Add-Member -NotePropertyName Complete -NotePropertyValue $retrieval.Complete
+$summary | Add-Member -NotePropertyName ExpectedRecords -NotePropertyValue $retrieval.ExpectedRecords
+$summary | Add-Member -NotePropertyName RetrievedRecords -NotePropertyValue $retrieval.RetrievedRecords
 $summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue (Resolve-Path $csvPath).Path
-if ($raw.Count -ge 50000) {
-    $summary | Add-Member -NotePropertyName Warning -NotePropertyValue 'Hit the 50,000 record limit. Narrow -Days for a complete picture.'
+if ($retrieval.Warning) {
+    $summary | Add-Member -NotePropertyName Warning -NotePropertyValue $retrieval.Warning
 }
 
 $summary | ConvertTo-Json -Depth 5

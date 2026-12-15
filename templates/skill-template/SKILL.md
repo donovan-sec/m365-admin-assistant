@@ -30,7 +30,7 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-YourSkill.ps1" -Param <value>
 ```
 
-The script prints a JSON summary to stdout and writes detail to `./reports/`.
+The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only, never the current directory). Pass every record through `ConvertTo-CsvSafeRecord` before `Export-Csv`, and include `Complete` in the summary for any paged query.
 
 ## Report back
 

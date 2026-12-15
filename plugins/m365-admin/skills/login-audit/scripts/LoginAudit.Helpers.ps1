@@ -80,6 +80,58 @@ function ConvertFrom-LoginAuditRecord {
     }
 }
 
+function ConvertTo-CsvSafeRecord {
+    <#
+    .SYNOPSIS
+      Neutralizes spreadsheet formulas in string fields before a record is written to CSV.
+    .DESCRIPTION
+      Tenant data such as user agents is attacker controlled. A value starting with
+      = + - @ tab or carriage return would run as a formula when the CSV is opened in
+      Excel, so it gets a leading apostrophe. Non-string values pass through unchanged.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory, ValueFromPipeline)][object]$InputObject)
+    process {
+        $safe = [ordered]@{}
+        foreach ($p in $InputObject.PSObject.Properties) {
+            $v = $p.Value
+            if ($v -is [string] -and $v -match '^[=+\-@\t\r]') { $v = "'" + $v }
+            $safe[$p.Name] = $v
+        }
+        [pscustomobject]$safe
+    }
+}
+
+function Get-AuditRetrievalStatus {
+    <#
+    .SYNOPSIS
+      Says whether paging through Search-UnifiedAuditLog returned every record it promised.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][int]$Retrieved,
+        [Parameter(Mandatory)][int]$Expected,
+        [int]$Limit = 50000
+    )
+    $warning = $null
+    if ($Retrieved -ge $Limit) {
+        $warning = "Hit the $Limit record limit. Narrow -Days for a complete picture."
+    }
+    elseif ($Retrieved -gt 0 -and $Expected -le 0) {
+        $warning = 'The audit service returned records without a total count, which signals a server side error. Results may be incomplete; re-run the audit.'
+    }
+    elseif ($Retrieved -lt $Expected) {
+        $warning = "Retrieved $Retrieved of $Expected records before the audit service stopped returning pages. Results are incomplete; re-run the audit."
+    }
+
+    [pscustomobject]@{
+        Complete         = ($null -eq $warning)
+        ExpectedRecords  = $Expected
+        RetrievedRecords = $Retrieved
+        Warning          = $warning
+    }
+}
+
 function Get-LoginAuditSummary {
     <#
     .SYNOPSIS

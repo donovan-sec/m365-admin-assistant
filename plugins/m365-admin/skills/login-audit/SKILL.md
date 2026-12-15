@@ -30,11 +30,12 @@ pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-LoginAudit.ps1" -UserP
 
 Add `-AdminUPN <admin@domain>` if the user tells you which admin account to sign in with.
 
-The script writes a CSV of every event to `./reports/` and prints a JSON summary to stdout. Read the JSON first. Open the CSV only when you need detail to back up a finding.
+The script writes a CSV of every event to `~/.m365-admin-skills/reports/` (owner only, outside any project) and prints a JSON summary to stdout. Read the JSON first. Open the CSV only when you need detail to back up a finding.
 
 ## Report back
 
 1. One line: user, window, total events, successes, failures.
+   - If `Complete` is `false`, say so before anything else and quote `Warning`. Don't present a partial result as the full picture, and don't call an account clean based on it.
 2. **Findings**, most serious first. Look for:
    - Failure bursts, especially error 50126 (bad password) followed by 50053 (lockout): possible password spray or brute force.
    - Error 53003 (blocked by Conditional Access): note the IPs and apps involved.
