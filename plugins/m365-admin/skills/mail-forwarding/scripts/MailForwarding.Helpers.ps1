@@ -62,7 +62,7 @@ function New-ForwardingFinding {
     # Internal constructor so every finding has the same columns in the same order
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an in-memory object only.')]
-    param($Mailbox, $Source, $RuleName, $RuleAction, $RuleEnabled, $Target, $Scope, $KeepsCopy, $StealthActions)
+    param($Mailbox, $Source, $RuleName, $RuleAction, $Active, $Target, $Scope, $KeepsCopy, $StealthActions)
     [pscustomobject]@{
         Mailbox        = "$($Mailbox.PrimarySmtpAddress)"
         MailboxType    = "$($Mailbox.RecipientTypeDetails)"
@@ -70,7 +70,7 @@ function New-ForwardingFinding {
         Source         = $Source
         RuleName       = $RuleName
         RuleAction     = $RuleAction
-        RuleEnabled    = $RuleEnabled
+        Active    = $Active
         Target         = $Target
         TargetScope    = $Scope
         TargetState    = $null
@@ -94,7 +94,9 @@ function Get-MailboxForwardingFinding {
     )
     if ($Mailbox.ForwardingSmtpAddress) {
         $addr = "$($Mailbox.ForwardingSmtpAddress)" -replace '^(?i)smtp:', ''
-        New-ForwardingFinding -Mailbox $Mailbox -Source 'MailboxForwardingSmtpAddress' -RuleEnabled $true -Target $addr `
+        # Exchange ignores ForwardingSmtpAddress when ForwardingAddress is also set (Set-Mailbox docs)
+        $smtpActive = -not [bool]$Mailbox.ForwardingAddress
+        New-ForwardingFinding -Mailbox $Mailbox -Source 'MailboxForwardingSmtpAddress' -Active $smtpActive -Target $addr `
             -Scope (Get-AddressScope -Address $addr -AcceptedDomains $AcceptedDomains -PartnerDomains $PartnerDomains) `
             -KeepsCopy ([bool]$Mailbox.DeliverToMailboxAndForward)
     }
@@ -102,7 +104,7 @@ function Get-MailboxForwardingFinding {
         # A mail contact or mail user behind ForwardingAddress can still route outside
         $addr = if ($ResolvedForwardingAddress) { $ResolvedForwardingAddress } else { $null }
         $target = if ($addr) { $addr } else { "$($Mailbox.ForwardingAddress) (unresolved)" }
-        New-ForwardingFinding -Mailbox $Mailbox -Source 'MailboxForwardingAddress' -RuleEnabled $true -Target $target `
+        New-ForwardingFinding -Mailbox $Mailbox -Source 'MailboxForwardingAddress' -Active $true -Target $target `
             -Scope (Get-AddressScope -Address $addr -AcceptedDomains $AcceptedDomains -PartnerDomains $PartnerDomains) `
             -KeepsCopy ([bool]$Mailbox.DeliverToMailboxAndForward)
     }
@@ -119,7 +121,9 @@ function Get-InboxRuleForwardingFinding {
         [Parameter(Mandatory)][object]$Rule,
         [Parameter(Mandatory)][object]$Mailbox,
         [string[]]$AcceptedDomains = @(),
-        [string[]]$PartnerDomains = @()
+        [string[]]$PartnerDomains = @(),
+        # LegacyExchangeDN (lower case) -> primary SMTP address, to resolve internal EX: recipients
+        [hashtable]$AddressByLegacyDn = @{}
     )
     $stealth = [System.Collections.Generic.List[string]]::new()
     if ($Rule.DeleteMessage) { $stealth.Add('DeleteMessage') }
@@ -133,9 +137,13 @@ function Get-InboxRuleForwardingFinding {
         foreach ($t in @($Rule.$action)) {
             if (-not $t) { continue }
             $addr = ConvertFrom-RuleRecipient -Value $t
+            if (-not $addr -and "$t" -match '(?i)\[EX:([^\]]+)\]') {
+                $dn = $Matches[1].Trim().ToLowerInvariant()
+                if ($AddressByLegacyDn.ContainsKey($dn)) { $addr = $AddressByLegacyDn[$dn] }
+            }
             $target = if ($addr) { $addr } else { "$t" }
             New-ForwardingFinding -Mailbox $Mailbox -Source 'InboxRule' -RuleName "$($Rule.Name)" -RuleAction $action `
-                -RuleEnabled ([bool]$Rule.Enabled) -Target $target `
+                -Active ([bool]$Rule.Enabled) -Target $target `
                 -Scope (Get-AddressScope -Address $addr -AcceptedDomains $AcceptedDomains -PartnerDomains $PartnerDomains) `
                 -KeepsCopy ($action -ne 'RedirectTo') -StealthActions $stealth.ToArray()
         }
@@ -185,8 +193,8 @@ function Get-ExternalForwardingControl {
     [pscustomobject]@{
         DefaultPolicyMode      = $mode
         Interpretation         = $interpretation
-        CustomPoliciesAllowing = @($Policies | Where-Object { -not $_.IsDefault -and "$($_.AutoForwardingMode)" -eq 'On' } | ForEach-Object { "$($_.Name)" })
-        CustomPoliciesBlocking = @($Policies | Where-Object { -not $_.IsDefault -and "$($_.AutoForwardingMode)" -eq 'Off' } | ForEach-Object { "$($_.Name)" })
+        CustomPoliciesAllowing = @($Policies | Where-Object { -not $_.IsDefault -and "$($_.AutoForwardingMode)" -eq 'On' } | ForEach-Object { Format-UntrustedText -Value $_.Name })
+        CustomPoliciesBlocking = @($Policies | Where-Object { -not $_.IsDefault -and "$($_.AutoForwardingMode)" -eq 'Off' } | ForEach-Object { Format-UntrustedText -Value $_.Name })
     }
 }
 
@@ -204,18 +212,20 @@ function Get-MailForwardingSummary {
         [int]$InboxRuleErrors = 0,
         [int]$TopLimit = 25
     )
-    $active    = @($Findings | Where-Object RuleEnabled)
+    $active    = @($Findings | Where-Object Active)
     $external  = @($active | Where-Object TargetScope -eq 'External')
     $mbxLevel  = @($Findings | Where-Object { $_.Source -like 'Mailbox*' })
     $disabled  = @($mbxLevel | Where-Object AccountState -eq 'DisabledUser')
-    $deadEnds  = @($active | Where-Object { $_.TargetState -in 'DisabledUser', 'NotAMailbox', 'Unknown' -and $_.TargetScope -eq 'Internal' })
+    # Only a forward to someone who has left is a dead end; groups and unresolvable internal objects are normal
+    $deadEnds  = @($active | Where-Object { $_.TargetState -eq 'DisabledUser' -and $_.TargetScope -eq 'Internal' })
     $stealthy  = @($Findings | Where-Object { $_.Source -eq 'InboxRule' -and @($_.StealthActions).Count -gt 0 })
 
     $stateCounts = [ordered]@{}
     foreach ($g in ($Mailboxes | Group-Object { Get-MailboxAccountState -Mailbox $_ } | Sort-Object Name)) { $stateCounts[$g.Name] = $g.Count }
 
     $warning = $null
-    if ($InboxRuleErrors -gt 0) { $warning = "Inbox rules could not be read for $InboxRuleErrors mailbox(es), so those mailboxes aren't covered. Re-run, or check the role setup in docs/permissions.md." }
+    if (-not $InboxRulesChecked) { $warning = 'Inbox rules were not checked, so forwarding set through rules (the usual business email compromise method) is not covered.' }
+    elseif ($InboxRuleErrors -gt 0) { $warning = "Inbox rules could not be read for $InboxRuleErrors mailbox(es), so those mailboxes aren't covered. Re-run, or check the role setup in docs/permissions.md." }
 
     # Worst first: hidden, then disabled owners, then forwards that drop the original
     $top = $external |
@@ -240,14 +250,14 @@ function Get-MailForwardingSummary {
         AccountStateCounts             = $stateCounts
         InboxRulesChecked              = $InboxRulesChecked
         InboxRuleErrors                = $InboxRuleErrors
-        Complete                       = ($InboxRuleErrors -eq 0)
+        Complete                       = ($InboxRulesChecked -and $InboxRuleErrors -eq 0)
         MailboxesForwarding            = @($active | Select-Object -ExpandProperty Mailbox -Unique).Count
         MailboxesForwardingExternally  = @($external | Select-Object -ExpandProperty Mailbox -Unique).Count
         MailboxesForwardingToPartners  = @($active | Where-Object TargetScope -eq 'Partner' | Select-Object -ExpandProperty Mailbox -Unique).Count
         DisabledUsersForwarding        = @($disabled | Select-Object -ExpandProperty Mailbox -Unique).Count
-        ForwardsToDisabledOrUnresolved = @($deadEnds | Select-Object -ExpandProperty Mailbox -Unique).Count
+        ForwardsToDisabledUsers        = @($deadEnds | Select-Object -ExpandProperty Mailbox -Unique).Count
         RulesWithStealthActions        = $stealthy.Count
-        DisabledForwardingRules        = @($Findings | Where-Object { $_.Source -eq 'InboxRule' -and -not $_.RuleEnabled }).Count
+        DisabledForwardingRules        = @($Findings | Where-Object { $_.Source -eq 'InboxRule' -and -not $_.Active }).Count
         TopExternalForwards            = @($top)
         Warning                        = $warning
     }

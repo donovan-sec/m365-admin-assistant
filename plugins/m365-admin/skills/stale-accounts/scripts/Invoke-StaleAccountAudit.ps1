@@ -31,6 +31,7 @@
   Graph delegated scopes: User.Read.All, AuditLog.Read.All
   Least privileged role: Reports Reader. Module: Microsoft.Graph.Authentication
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
 [CmdletBinding()]
 param(
     [ValidateRange(1, 3650)]
@@ -44,37 +45,40 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'StaleAccounts.Helpers.ps1')
 
-# 1. Sign in with read scopes only
-$ctx = Connect-GraphSession -Scopes 'User.Read.All', 'AuditLog.Read.All' -AdminUPN $AdminUPN -UseDeviceCode:$UseDeviceCode
+# Only the JSON summary reaches stdout; warnings and host output go to stderr
+Invoke-SkillMain -ScriptBlock {
+    # 1. Sign in with read scopes only
+    $ctx = Connect-GraphSession -Scopes 'User.Read.All', 'AuditLog.Read.All' -AdminUPN $AdminUPN -UseDeviceCode:$UseDeviceCode
 
-# 2. Every user with sign in activity. Graph caps these pages at 500
-$select = 'id,displayName,userPrincipalName,userType,accountEnabled,createdDateTime,onPremisesSyncEnabled,assignedLicenses,signInActivity'
-try {
-    $users = @(Invoke-GraphPagedRequest -Uri "https://graph.microsoft.com/v1.0/users?`$select=$select&`$top=500")
-}
-catch {
-    $status = Get-HttpStatusCode -Exception $_.Exception
-    if ($status -eq 403 -or "$($_.Exception.Message)" -match 'premium|license|Authorization_RequestDenied') {
-        throw "Graph refused signInActivity. It needs a Microsoft Entra ID P1 or P2 license in the tenant, consent for AuditLog.Read.All, and a role such as Reports Reader or Global Reader. Raw error: $($_.Exception.Message)"
+    # 2. Every user with sign in activity. Graph caps these pages at 500
+    $select = 'id,displayName,userPrincipalName,userType,accountEnabled,createdDateTime,onPremisesSyncEnabled,assignedLicenses,signInActivity'
+    try {
+        $users = @(Invoke-GraphPagedRequest -Uri "https://graph.microsoft.com/v1.0/users?`$select=$select&`$top=500")
     }
-    throw
+    catch {
+        $status = Get-HttpStatusCode -Exception $_.Exception
+        if ($status -eq 403 -or "$($_.Exception.Message)" -match 'premium|license|Authorization_RequestDenied') {
+            throw "Graph refused signInActivity. It needs a Microsoft Entra ID P1 or P2 license in the tenant, consent for AuditLog.Read.All, and a role such as Reports Reader or Global Reader. Raw error: $($_.Exception.Message)"
+        }
+        throw
+    }
+    Write-Diagnostic "Accounts read: $($users.Count)"
+
+    # 3. Classify
+    $now = [datetime]::UtcNow
+    $cutoff = $now.AddDays(-$Days)
+    $rows = @($users | ForEach-Object { ConvertTo-StaleAccountRow -User $_ -Now $now -Cutoff $cutoff })
+
+    # 4. CSV (enabled first, never used and oldest at the top) and summary
+    $sorted = @($rows | Sort-Object @{ e = 'AccountEnabled'; Descending = $true }, @{ e = { if ($_.LastSeen) { 1 } else { 0 } } }, LastSeen, UserPrincipalName)
+    $csvPath = Initialize-ReportFile -Skill 'stale-accounts' -Label "${Days}d" -OutputDirectory $OutputDirectory
+    Export-ReportCsv -Path $csvPath -Records $sorted
+
+    $summary = Get-StaleAccountSummary -Rows $rows -Days $Days
+    $summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue "$($ctx.Account)"
+    $summary | Add-Member -NotePropertyName TenantId -NotePropertyValue "$($ctx.TenantId)"
+    $summary | Add-Member -NotePropertyName CutoffUtc -NotePropertyValue $cutoff
+    $summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue $csvPath
+
+    $summary | ConvertTo-Json -Depth 6
 }
-Write-Diagnostic "Accounts read: $($users.Count)"
-
-# 3. Classify
-$now = [datetime]::UtcNow
-$cutoff = $now.AddDays(-$Days)
-$rows = @($users | ForEach-Object { ConvertTo-StaleAccountRow -User $_ -Now $now -Cutoff $cutoff })
-
-# 4. CSV (enabled first, never used and oldest at the top) and summary
-$sorted = @($rows | Sort-Object @{ e = 'AccountEnabled'; Descending = $true }, @{ e = { if ($_.LastSeen) { 1 } else { 0 } } }, LastSeen, UserPrincipalName)
-$csvPath = Initialize-ReportFile -Skill 'stale-accounts' -Label "${Days}d" -OutputDirectory $OutputDirectory
-Export-ReportCsv -Path $csvPath -Records $sorted
-
-$summary = Get-StaleAccountSummary -Rows $rows -Days $Days
-$summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue "$($ctx.Account)"
-$summary | Add-Member -NotePropertyName TenantId -NotePropertyValue "$($ctx.TenantId)"
-$summary | Add-Member -NotePropertyName CutoffUtc -NotePropertyValue $cutoff
-$summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue $csvPath
-
-$summary | ConvertTo-Json -Depth 6

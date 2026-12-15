@@ -36,7 +36,7 @@ Progress goes to stderr. The JSON summary is the only thing on stdout. Every (ro
 
 ## Report back
 
-1. If `Warning` is set, say it first.
+1. If `Complete` is `false` or `Warning` is set, say so first.
 2. One line: signed in as, Global Admins active and eligible, privileged active assignments.
 3. **Findings**, most serious first:
    - `DisabledAccountsWithRoles` and `GuestsWithRoles`: access that should usually be removed or justified.
@@ -44,7 +44,7 @@ Progress goes to stderr. The JSON summary is the only thing on stdout. Every (ro
    - `PrivilegedAssignmentsOverLimit` (ten or more). Microsoft recommends fewer than ten privileged role assignments.
    - `SyncedAccountsWithPrivilegedRoles`: Microsoft recommends cloud-only accounts for admin roles, because a compromised on-premises account can take the cloud role with it.
    - `ServicePrincipalsWithPrivilegedRoles`: apps that can act as an admin. Worth checking who owns each app.
-   - `UsersWithStandingPrivilegedAccess` when the tenant uses PIM: people with permanent active privileged roles who could be eligible instead.
+   - `UsersWithStandingPrivilegedAccess` when the tenant uses PIM: people with permanent active privileged roles who could be eligible instead. Roles someone has just activated through PIM aren't counted. If it's `null`, say why (from `Warning`) rather than treating it as zero.
    - `GroupsGrantingRoles`: whoever owns those groups decides who becomes an admin.
 4. Path to the CSV.
 

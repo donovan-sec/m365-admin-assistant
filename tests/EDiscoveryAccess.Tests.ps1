@@ -79,4 +79,15 @@ Describe 'Get-EDiscoveryAccessSummary' {
         $g.Complete | Should -BeFalse
         $g.Gaps     | Should -Be @('Role groups: access denied')
     }
+
+    It 'shortens tenant text: who ran an action and the gap messages' {
+        $a = [pscustomobject]@{ Action = 'Export'; RunBy = ('n' * 300); JobStartTime = [datetime]'2026-12-01T10:00:00Z'; Status = 'Completed' }
+        $g = Get-EDiscoveryAccessSummary -Rows @() -SearchActions @($a) -Gaps @('x' * 900)
+        @($g.RecentExportsAndPurges)[0].RunBy.Length | Should -BeLessOrEqual 123
+        @($g.Gaps)[0].Length                         | Should -BeLessOrEqual 403
+    }
+
+    It 'says which exports and purges it can and cannot see' {
+        (Get-EDiscoveryAccessSummary -Rows @()).ActionsCoverage | Should -Match 'Premium'
+    }
 }

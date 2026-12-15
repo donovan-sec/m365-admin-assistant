@@ -22,6 +22,7 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 ## Prerequisites
 
 - PowerShell 7.4+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`.
+- **Platform:** Microsoft documents that Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux. Windows is the supported platform for this skill; mention this if the user is on a Mac.
 - **This skill needs more than a reader role, so tell the user before running.** Microsoft documents that viewing Purview role groups needs the *Role Management* role (only in the *Organization Management* role group) or Global Administrator. Role Management can also change role groups. Recommend activating it just in time through PIM for this run and letting it expire. Without it, the script still runs and lists what it couldn't read in `Gaps`.
 - Graph (Global Reader is enough): `RoleManagement.Read.Directory`, `GroupMember.Read.All`.
 - Sign in is interactive, once for Graph and once for Security & Compliance. If the Graph browser sign in won't complete, tell the user to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.
@@ -32,7 +33,7 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]
 ```
 
-Progress goes to stderr. The JSON summary is the only thing on stdout. Every (person, role group, path) row is in the CSV at `CsvPath`.
+The script stops if the Graph and Purview sessions belong to different tenants, so one report never mixes two tenants. Progress goes to stderr. The JSON summary is the only thing on stdout. Every (person, role group, path) row is in the CSV at `CsvPath`.
 
 ## Report back
 
@@ -40,7 +41,7 @@ Progress goes to stderr. The JSON summary is the only thing on stdout. Every (pe
 2. One line: people who can search, export and purge.
 3. **Findings**, most serious first:
    - `WhoCanPurge`: these people can delete content across mailboxes. The list should be very short.
-   - `RecentExportsAndPurges`: who actually exported or purged, and when. Ask the user whether each one was expected.
+   - `RecentExportsAndPurges`: who actually exported or purged, and when. Ask the user whether each one was expected. Quote `ActionsCoverage`: exports and purges inside eDiscovery (Premium) cases aren't in this list.
    - `WhoCanExport`: everyone who can take a copy of other people's mail out of the tenant.
    - Role groups that grant search through a nested group or an Entra role nobody associates with eDiscovery (the `Path` column in the CSV shows how).
    - `EDiscoveryAdmins`: these accounts can reach every case.

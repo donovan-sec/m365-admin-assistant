@@ -11,6 +11,14 @@ Every skill documents the smallest role or scope it needs, checked against Micro
 | `mfa-gaps` | No | Microsoft.Graph.Authentication | Reports Reader (or Security Reader, Global Reader) | `AuditLog.Read.All` | Entra ID P1 or P2 | No |
 | `ediscovery-access` | No | ExchangeOnlineManagement 3.x, Microsoft.Graph.Authentication | Role Management (Organization Management role group) in Purview, plus Global Reader for Graph. [Read this first](#ediscovery-access) | `RoleManagement.Read.Directory`, `GroupMember.Read.All` | none | No |
 
+## Supported platforms
+
+From Microsoft's [Exchange Online PowerShell module](https://learn.microsoft.com/powershell/exchange/exchange-online-powershell-v2) page:
+
+- `ExchangeOnlineManagement` 3.5 to 3.9 need PowerShell 7.4 or later; 3.10 and later need PowerShell 7.6 or later.
+- Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux. That affects `ediscovery-access` only; run it on Windows.
+- Exchange Online and Microsoft Graph skills run on Windows, macOS and Linux.
+
 Graph scopes are requested at sign in and only the ones listed are asked for. The first run in a tenant may need an admin to consent to them for Microsoft Graph Command Line Tools.
 
 ## Where these come from
@@ -59,6 +67,7 @@ This is the one skill that can't run on a reader role. Microsoft documents that 
 
 - Interactive sign in or an existing session only. Graph sessions are process scoped, so no token is cached to disk.
 - Pass `-AdminUPN` to make a skill stop if an open session belongs to a different account.
+- `ediscovery-access` uses both Graph and Purview, and stops if the two sessions belong to different tenants. Every summary reports `TenantId`.
 - No client secrets, certificates or tokens are stored in this repo or written to disk by the scripts.
 - For unattended use, use certificate-based app-only auth with a dedicated, scoped app registration, and keep the certificate out of the repo.
 

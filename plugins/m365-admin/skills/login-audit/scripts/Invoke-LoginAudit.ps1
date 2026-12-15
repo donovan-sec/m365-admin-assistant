@@ -29,6 +29,7 @@
   Required role: View-Only Audit Logs or Audit Logs.
   Required module: ExchangeOnlineManagement 3.x
 #>
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
@@ -46,62 +47,66 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LoginAudit.Helpers.ps1')
 
-# 1. Connect to Exchange Online (interactive or existing session only, never stored secrets)
-$signedInAs = Connect-ExoSession -AdminUPN $AdminUPN
+# Only the JSON summary reaches stdout; warnings and host output go to stderr
+Invoke-SkillMain -ScriptBlock {
+    # 1. Connect to Exchange Online (interactive or existing session only, never stored secrets)
+    $exo = Connect-ExoSession -AdminUPN $AdminUPN
 
-# 2. Make sure audit ingestion is on, otherwise an empty result is misleading
-try {
-    if (-not (Get-AdminAuditLogConfig).UnifiedAuditLogIngestionEnabled) {
-        throw 'Unified audit log ingestion is turned OFF in this tenant, so there is nothing to search.'
+    # 2. Make sure audit ingestion is on, otherwise an empty result is misleading
+    try {
+        if (-not (Get-AdminAuditLogConfig).UnifiedAuditLogIngestionEnabled) {
+            throw 'Unified audit log ingestion is turned OFF in this tenant, so there is nothing to search.'
+        }
     }
-}
-catch [System.Management.Automation.CommandNotFoundException] {
-    Write-Diagnostic 'Could not confirm audit ingestion status (Get-AdminAuditLogConfig not available to this role).'
-}
-
-# 3. Page through results (ReturnLargeSet caps at 50,000 records per session)
-$endDate   = (Get-Date).ToUniversalTime()
-$startDate = $endDate.AddDays(-$Days)
-$sessionId = [guid]::NewGuid().ToString()
-$raw       = [System.Collections.Generic.List[object]]::new()
-$expected  = 0
-
-do {
-    $batch = Invoke-WithRetry -What 'Search-UnifiedAuditLog' -ScriptBlock {
-        Search-UnifiedAuditLog -StartDate $startDate -EndDate $endDate `
-            -UserIds $UserPrincipalName `
-            -RecordType AzureActiveDirectoryStsLogon `
-            -Operations UserLoggedIn, UserLoginFailed `
-            -SessionId $sessionId -SessionCommand ReturnLargeSet -ResultSize 5000
+    catch [System.Management.Automation.CommandNotFoundException] {
+        Write-Diagnostic 'Could not confirm audit ingestion status (Get-AdminAuditLogConfig not available to this role).'
     }
 
-    if ($batch) {
-        $raw.AddRange([object[]]@($batch))
-        $expected = $batch[0].ResultCount
+    # 3. Page through results (ReturnLargeSet caps at 50,000 records per session)
+    $endDate   = (Get-Date).ToUniversalTime()
+    $startDate = $endDate.AddDays(-$Days)
+    $sessionId = [guid]::NewGuid().ToString()
+    $raw       = [System.Collections.Generic.List[object]]::new()
+    $expected  = 0
+
+    do {
+        $batch = Invoke-WithRetry -What 'Search-UnifiedAuditLog' -ScriptBlock {
+            Search-UnifiedAuditLog -StartDate $startDate -EndDate $endDate `
+                -UserIds $UserPrincipalName `
+                -RecordType AzureActiveDirectoryStsLogon `
+                -Operations UserLoggedIn, UserLoginFailed `
+                -SessionId $sessionId -SessionCommand ReturnLargeSet -ResultSize 5000
+        }
+
+        if ($batch) {
+            $raw.AddRange([object[]]@($batch))
+            $expected = $batch[0].ResultCount
+        }
+    } while ($batch -and $raw.Count -lt $expected -and $raw.Count -lt 50000)
+
+    # A short read must never look like a clean result
+    $retrieval = Get-AuditRetrievalStatus -Retrieved $raw.Count -Expected $expected
+
+    # 4. Flatten, de-duplicate, sort
+    $events = $raw |
+        Sort-Object Identity -Unique |
+        ConvertFrom-LoginAuditRecord |
+        Sort-Object TimeUtc
+
+    # 5. Write the CSV (owner only, formulas neutralized, UTC) and print the summary
+    $csvPath = Initialize-ReportFile -Skill 'login-audit' -Label $UserPrincipalName -OutputDirectory $OutputDirectory
+    Export-ReportCsv -Path $csvPath -Records @($events)
+
+    $summary = Get-LoginAuditSummary -UserPrincipalName $UserPrincipalName -Days $Days -Events @($events)
+    $summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue $exo.Account
+    $summary | Add-Member -NotePropertyName TenantId -NotePropertyValue $exo.TenantId
+    $summary | Add-Member -NotePropertyName Complete -NotePropertyValue $retrieval.Complete
+    $summary | Add-Member -NotePropertyName ExpectedRecords -NotePropertyValue $retrieval.ExpectedRecords
+    $summary | Add-Member -NotePropertyName RetrievedRecords -NotePropertyValue $retrieval.RetrievedRecords
+    $summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue $csvPath
+    if ($retrieval.Warning) {
+        $summary | Add-Member -NotePropertyName Warning -NotePropertyValue $retrieval.Warning
     }
-} while ($batch -and $raw.Count -lt $expected -and $raw.Count -lt 50000)
 
-# A short read must never look like a clean result
-$retrieval = Get-AuditRetrievalStatus -Retrieved $raw.Count -Expected $expected
-
-# 4. Flatten, de-duplicate, sort
-$events = $raw |
-    Sort-Object Identity -Unique |
-    ConvertFrom-LoginAuditRecord |
-    Sort-Object TimeUtc
-
-# 5. Write the CSV (owner only, formulas neutralized, UTC) and print the summary
-$csvPath = Initialize-ReportFile -Skill 'login-audit' -Label $UserPrincipalName -OutputDirectory $OutputDirectory
-Export-ReportCsv -Path $csvPath -Records @($events)
-
-$summary = Get-LoginAuditSummary -UserPrincipalName $UserPrincipalName -Days $Days -Events @($events)
-$summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue $signedInAs
-$summary | Add-Member -NotePropertyName Complete -NotePropertyValue $retrieval.Complete
-$summary | Add-Member -NotePropertyName ExpectedRecords -NotePropertyValue $retrieval.ExpectedRecords
-$summary | Add-Member -NotePropertyName RetrievedRecords -NotePropertyValue $retrieval.RetrievedRecords
-$summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue $csvPath
-if ($retrieval.Warning) {
-    $summary | Add-Member -NotePropertyName Warning -NotePropertyValue $retrieval.Warning
+    $summary | ConvertTo-Json -Depth 5
 }
-
-$summary | ConvertTo-Json -Depth 5

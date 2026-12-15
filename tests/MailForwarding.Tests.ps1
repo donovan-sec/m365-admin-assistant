@@ -101,6 +101,31 @@ Describe 'Get-MailboxForwardingFinding' {
     }
 }
 
+Describe 'Review fixes: forwarding precedence and internal rule targets' {
+    It 'marks ForwardingSmtpAddress inactive when ForwardingAddress is also set, as Exchange ignores it' {
+        $m = New-Mailbox 'a@contoso.com' -Smtp 'smtp:old@gmail.com' -Fwd 'Colleague'
+        $f = @(Get-MailboxForwardingFinding -Mailbox $m -AcceptedDomains $script:accepted -ResolvedForwardingAddress 'b@contoso.com')
+        ($f | Where-Object Source -eq 'MailboxForwardingSmtpAddress').Active | Should -BeFalse
+        ($f | Where-Object Source -eq 'MailboxForwardingAddress').Active     | Should -BeTrue
+    }
+
+    It 'resolves an internal EX: rule recipient to the mailbox it points at' {
+        $r = New-Rule -ForwardTo @('"Boss" [EX:/o=ExchangeLabs/ou=Exchange Administrative Group/cn=Recipients/cn=abc123-boss]')
+        $map = @{ '/o=exchangelabs/ou=exchange administrative group/cn=recipients/cn=abc123-boss' = 'boss@contoso.com' }
+        $f = Get-InboxRuleForwardingFinding -Rule $r -Mailbox (New-Mailbox 'a@contoso.com') -AcceptedDomains $script:accepted -AddressByLegacyDn $map
+        $f.Target      | Should -Be 'boss@contoso.com'
+        $f.TargetScope | Should -Be 'Internal'
+    }
+
+    It 'shortens custom policy names, which admins choose' {
+        $c = Get-ExternalForwardingControl -Policies @(
+            [pscustomobject]@{ Name = 'Default'; IsDefault = $true; AutoForwardingMode = 'Off' }
+            [pscustomobject]@{ Name = ('p' * 300); IsDefault = $false; AutoForwardingMode = 'On' }
+        )
+        @($c.CustomPoliciesAllowing)[0].Length | Should -BeLessOrEqual 123
+    }
+}
+
 Describe 'Get-InboxRuleForwardingFinding' {
     It 'emits one finding per forwarding target and action' {
         $r = New-Rule -ForwardTo @('"X" [SMTP:x@gmail.com]') -RedirectTo @('"Y" [SMTP:y@contoso.com]')
@@ -123,7 +148,7 @@ Describe 'Get-InboxRuleForwardingFinding' {
 
     It 'keeps disabled rules but marks them' {
         $r = New-Rule -Enabled $false -ForwardTo @('x@gmail.com')
-        (Get-InboxRuleForwardingFinding -Rule $r -Mailbox (New-Mailbox 'a@contoso.com') -AcceptedDomains $script:accepted).RuleEnabled | Should -BeFalse
+        (Get-InboxRuleForwardingFinding -Rule $r -Mailbox (New-Mailbox 'a@contoso.com') -AcceptedDomains $script:accepted).Active | Should -BeFalse
     }
 }
 
@@ -173,8 +198,8 @@ Describe 'Get-MailForwardingSummary' {
     }
 
     It 'counts disabled users that still forward, and those whose target is also gone' {
-        $s.DisabledUsersForwarding        | Should -Be 1
-        $s.ForwardsToDisabledOrUnresolved | Should -Be 1
+        $s.DisabledUsersForwarding | Should -Be 1
+        $s.ForwardsToDisabledUsers | Should -Be 1
     }
 
     It 'counts rules that hide what they do' {
@@ -191,9 +216,16 @@ Describe 'Get-MailForwardingSummary' {
         $bad.Warning  | Should -Match '3 mailbox'
     }
 
-    It 'is complete but says so when inbox rules were skipped on purpose' {
+    It 'is not complete when inbox rules were skipped, even on purpose' {
         $skip = Get-MailForwardingSummary -Mailboxes $script:mbx -Findings $script:findings -InboxRulesChecked $false -InboxRuleErrors 0
-        $skip.Complete          | Should -BeTrue
+        $skip.Complete          | Should -BeFalse
         $skip.InboxRulesChecked | Should -BeFalse
+        $skip.Warning           | Should -Match 'not checked'
+    }
+
+    It 'does not count a forward to an unresolvable internal object as a dead end' {
+        $f = [pscustomobject]@{ Mailbox = 'a@contoso.com'; AccountState = 'ActiveUser'; Source = 'InboxRule'; RuleAction = 'ForwardTo'; Active = $true
+                                Target = '"Team" [EX:/o=x]'; TargetScope = 'Internal'; TargetState = 'Unknown'; KeepsCopy = $true; StealthActions = @() }
+        (Get-MailForwardingSummary -Mailboxes $script:mbx -Findings @($f) -InboxRulesChecked $true).ForwardsToDisabledUsers | Should -Be 0
     }
 }

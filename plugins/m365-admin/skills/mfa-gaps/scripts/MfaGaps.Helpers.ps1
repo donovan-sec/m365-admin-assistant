@@ -4,7 +4,9 @@
 
 # methodsRegistered values. Microsoft's docs give examples, not a closed list, so anything that
 # matches none of these is reported as unclassified instead of guessed at.
-$script:PhishingResistantPattern = '^(fido2|passKey|windowsHelloForBusiness|macOsSecureEnclaveKey|platformCredential|x509Certificate|certificateBasedAuthentication)'
+# Certificates are left out on purpose: certificate-based authentication can be configured as
+# single factor, which isn't phishing resistant, and the registration report doesn't say which.
+$script:PhishingResistantPattern = '^(fido2|passKey|windowsHelloForBusiness|macOsSecureEnclaveKey|platformCredential)'
 $script:AppOrTokenPattern        = '^(microsoftAuthenticator|softwareOneTimePasscode|hardwareOneTimePasscode|softwareOath|hardwareOath)'
 $script:PhoneOrEmailPattern      = '^(mobilePhone|alternateMobilePhone|officePhone|email|securityQuestion)$'
 $script:IgnoredPattern           = '^(temporaryAccessPass)$'

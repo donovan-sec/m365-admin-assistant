@@ -36,11 +36,25 @@ Describe 'ConvertTo-StaleAccountRow' {
         $r.AttemptsAfterLastSuccess | Should -BeTrue
     }
 
-    It 'falls back to attempts only when no success is on record' {
+    It 'treats attempts with no recorded success as not active once success tracking covers the window' {
+        # Success is recorded from December 2023, so for a 180 day window a missing success is conclusive
         $r = Convert (New-User -Interactive '2026-11-01T00:00:00Z' -NonInteractive '2026-11-20T00:00:00Z')
-        $r.LastSeenBasis | Should -Be 'Attempt'
-        $r.LastSeen      | Should -Be ([datetime]::SpecifyKind([datetime]'2026-11-20T00:00:00', 'Utc'))
+        $r.Category                 | Should -Be 'Stale'
+        $r.LastSeenBasis            | Should -Be 'Attempt'
+        $r.AttemptsWithNoSuccess    | Should -BeTrue
+    }
+
+    It 'catches a dormant account being sprayed when it has never had a recorded success' {
+        $r = Convert (New-User -Created '2022-01-01T00:00:00Z' -Interactive '2026-12-14T00:00:00Z')
+        $r.Category              | Should -Be 'Stale'
+        $r.AttemptsWithNoSuccess | Should -BeTrue
+    }
+
+    It 'still falls back to attempts when the window reaches back before success tracking began' {
+        $longCutoff = [datetime]::SpecifyKind([datetime]'2023-01-01', 'Utc')
+        $r = ConvertTo-StaleAccountRow -User (New-User -Interactive '2023-06-01T00:00:00Z') -Now $script:now -Cutoff $longCutoff
         $r.Category      | Should -Be 'Active'
+        $r.LastSeenBasis | Should -Be 'Attempt'
     }
 
     It 'separates never used new accounts from old ones' {

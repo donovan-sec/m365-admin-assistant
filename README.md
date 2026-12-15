@@ -29,7 +29,7 @@ Then ask in plain language, or call a skill directly:
 /m365-admin:login-audit jdoe@contoso.com 180
 ```
 
-**Requirements:** PowerShell 7.4+ and the modules each skill lists: `ExchangeOnlineManagement` for Exchange and Purview skills, `Microsoft.Graph.Authentication` for Entra skills (for example `Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`).
+**Requirements:** PowerShell 7.4+ (7.6+ with ExchangeOnlineManagement 3.10 or later) and the modules each skill lists: `ExchangeOnlineManagement` for Exchange and Purview skills, `Microsoft.Graph.Authentication` for Entra skills (for example `Install-Module Microsoft.Graph.Authentication -Scope CurrentUser`).
 
 ## Skills
 

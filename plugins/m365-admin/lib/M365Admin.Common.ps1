@@ -16,6 +16,43 @@ function Write-Diagnostic {
     [Console]::Error.WriteLine($Message)
 }
 
+function Invoke-SkillMain {
+    <#
+    .SYNOPSIS
+      Runs a skill's body so only its real output (the JSON summary) reaches stdout.
+    .DESCRIPTION
+      Under pwsh -File, warnings, Write-Host, information and verbose messages all print on
+      stdout, which would put text in front of the JSON. This routes those streams to stderr
+      and silences progress bars. Terminating errors still throw.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][scriptblock]$ScriptBlock)
+    $ProgressPreference = 'SilentlyContinue'
+    & $ScriptBlock 3>&1 4>&1 5>&1 6>&1 | ForEach-Object {
+        if ($_ -is [System.Management.Automation.WarningRecord]) { Write-Diagnostic "WARNING: $($_.Message)" }
+        elseif ($_ -is [System.Management.Automation.VerboseRecord] -or $_ -is [System.Management.Automation.DebugRecord]) { Write-Diagnostic "$($_.Message)" }
+        elseif ($_ -is [System.Management.Automation.InformationRecord]) { Write-Diagnostic "$($_.MessageData)" }
+        else { $_ }
+    }
+}
+
+function Send-OutputToDiagnostic {
+    <#
+    .SYNOPSIS
+      Pipe target for sign in cmdlets: anything they print (banners, a device code) goes to
+      stderr where the user can see it, never to stdout.
+    #>
+    [CmdletBinding()]
+    param([Parameter(ValueFromPipeline)][object]$InputObject)
+    process {
+        if ($null -eq $InputObject) { return }
+        $text = if ($InputObject -is [System.Management.Automation.WarningRecord] -or $InputObject -is [System.Management.Automation.VerboseRecord]) { $InputObject.Message }
+                elseif ($InputObject -is [System.Management.Automation.InformationRecord]) { $InputObject.MessageData }
+                else { $InputObject }
+        Write-Diagnostic "$text"
+    }
+}
+
 function ConvertTo-UtcDateTime {
     <#
     .SYNOPSIS
@@ -52,7 +89,8 @@ function ConvertTo-CsvSafeValue {
         return (ConvertTo-UtcDateTime -Value $Value).ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
     }
     if ($Value -is [string]) {
-        if ($Value -match '^[=+\-@\t\r]') { return "'" + $Value }
+        # Includes LF and full-width = + - @, which some spreadsheets also treat as formula starts
+        if ($Value -match '^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]') { return "'" + $Value }
         return $Value
     }
     if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [System.Collections.IDictionary]) {
@@ -99,7 +137,7 @@ function Format-UntrustedText {
         [int]$MaxLength = 120
     )
     if ($null -eq $Value) { return $null }
-    $s = ("$Value" -replace '[\p{Cc}\p{Cf}]', ' ').Trim()
+    $s = ("$Value" -replace '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', ' ').Trim()
     if ($s.Length -gt $MaxLength) { $s = $s.Substring(0, $MaxLength) + '...' }
     return $s
 }
@@ -158,11 +196,11 @@ function Initialize-ReportFile {
 
     $useDefault = [string]::IsNullOrWhiteSpace($OutputDirectory)
     $dir = if ($useDefault) { $DefaultDirectory } else { $OutputDirectory }
-    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
     if ($useDefault -and -not $IsWindows) {
         [System.IO.File]::SetUnixFileMode($dir, [System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
     }
-    $dir = (Resolve-Path $dir).Path
+    $dir = (Resolve-Path -LiteralPath $dir).Path
 
     $safeSkill = $Skill -replace '[^A-Za-z0-9._-]', '_'
     $safeLabel = $Label -replace '[^A-Za-z0-9._-]', '_'
@@ -257,31 +295,38 @@ function Invoke-WithRetry {
         [int]$Attempts = 4,
         [int]$BaseDelaySeconds = 10
     )
-    for ($i = 1; $i -le $Attempts; $i++) {
-        $Error.Clear()
+    # Locals are prefixed so a caller's scriptblock that uses $i or $code still sees its own
+    for ($retryAttempt = 1; $retryAttempt -le $Attempts; $retryAttempt++) {
+        # Mark the newest existing record by reference: $Error is capped, so a count can stop moving
+        $retryErrorMark = if ($Error.Count) { $Error[0] } else { $null }
         try {
-            return & $ScriptBlock
+            # Buffer the output: a call that streams some results and then fails must not
+            # leave those results in the pipeline before the retry adds them again
+            $retryOutput = @(& $ScriptBlock)
+            return $retryOutput
         }
         catch {
-            $failure = $_
-            $code = Get-HttpStatusCode -Exception $failure.Exception
-            $resp = Get-HttpResponseFromException -Exception $failure.Exception
-            if (-not $code) {
-                # Exchange can surface the HTTP failure as a separate record in $Error
-                foreach ($rec in @($Error | Select-Object -First 5)) {
+            $retryFailure = $_
+            $retryCode = Get-HttpStatusCode -Exception $retryFailure.Exception
+            $retryResponse = Get-HttpResponseFromException -Exception $retryFailure.Exception
+            if (-not $retryCode) {
+                # Exchange can surface the HTTP failure as a separate record. Only look at records
+                # added during this attempt ($Error is newest first), so old errors can't trigger a retry
+                $retryNewRecords = foreach ($rec in $Error) { if ([object]::ReferenceEquals($rec, $retryErrorMark)) { break }; $rec }
+                foreach ($rec in @($retryNewRecords | Select-Object -First 5)) {
                     $ex = if ($rec -is [System.Management.Automation.ErrorRecord]) { $rec.Exception } else { $rec }
-                    $code = Get-HttpStatusCode -Exception $ex
-                    if ($code) { $resp = Get-HttpResponseFromException -Exception $ex; break }
+                    $retryCode = Get-HttpStatusCode -Exception $ex
+                    if ($retryCode) { $retryResponse = Get-HttpResponseFromException -Exception $ex; break }
                 }
             }
-            if ($code -notin 401, 429, 503, 504 -or $i -eq $Attempts) { throw $failure }
+            if ($retryCode -notin 401, 429, 503, 504 -or $retryAttempt -eq $Attempts) { throw $retryFailure }
 
-            $delay = $BaseDelaySeconds * $i
-            if ($resp -and $resp.Headers -and $resp.Headers.RetryAfter -and $resp.Headers.RetryAfter.Delta) {
-                $delay = [math]::Min(120, [int][math]::Ceiling($resp.Headers.RetryAfter.Delta.TotalSeconds))
+            $retryDelay = $BaseDelaySeconds * $retryAttempt
+            if ($retryResponse -and $retryResponse.Headers -and $retryResponse.Headers.RetryAfter -and $retryResponse.Headers.RetryAfter.Delta) {
+                $retryDelay = [math]::Min(120, [int][math]::Ceiling($retryResponse.Headers.RetryAfter.Delta.TotalSeconds))
             }
-            Write-Diagnostic ("{0}: HTTP {1}, retrying in {2}s (attempt {3} of {4})" -f $What, $code, $delay, $i, $Attempts)
-            Start-Sleep -Seconds $delay
+            Write-Diagnostic ("{0}: HTTP {1}, retrying in {2}s (attempt {3} of {4})" -f $What, $retryCode, $retryDelay, $retryAttempt, $Attempts)
+            Start-Sleep -Seconds $retryDelay
         }
     }
 }
@@ -337,14 +382,30 @@ function Test-ConnectedAccount {
     }
 }
 
+function Test-SameTenant {
+    <#
+    .SYNOPSIS
+      Throws if Exchange (or Purview) and Graph sessions point at different tenants, so one
+      report can never mix two tenants' data.
+    #>
+    [CmdletBinding()]
+    param(
+        [AllowNull()][AllowEmptyString()][string]$ExchangeTenantId,
+        [AllowNull()][AllowEmptyString()][string]$GraphTenantId
+    )
+    if ([string]::IsNullOrWhiteSpace($ExchangeTenantId) -or [string]::IsNullOrWhiteSpace($GraphTenantId)) { return }
+    if ($ExchangeTenantId -ne $GraphTenantId) {
+        throw "The Exchange or Purview session ($ExchangeTenantId) and the Graph session ($GraphTenantId) are signed in to different tenants. Disconnect one and run again."
+    }
+}
+
 function Connect-ExoSession {
     <#
     .SYNOPSIS
       Reuses or opens an Exchange Online (or, with -Compliance, a Security & Compliance) session.
-      Interactive sign in only. Returns the signed in account.
+      Interactive sign in only. Returns the signed in account and tenant id.
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param(
         [string]$AdminUPN,
         [switch]$Compliance
@@ -360,15 +421,18 @@ function Connect-ExoSession {
     $existing = @(Get-ConnectionInformation -ErrorAction SilentlyContinue) | Where-Object { & $isWanted $_ } | Select-Object -First 1
     if ($existing) {
         Test-ConnectedAccount -Service $service -Connected $existing.UserPrincipalName -Requested $AdminUPN
-        return [string]$existing.UserPrincipalName
+        return [pscustomobject]@{ Account = [string]$existing.UserPrincipalName; TenantId = [string]$existing.TenantID }
     }
 
     $params = @{ ShowBanner = $false }
     if ($AdminUPN) { $params.UserPrincipalName = $AdminUPN }
-    if ($Compliance) { Connect-IPPSSession @params | Out-Null } else { Connect-ExchangeOnline @params | Out-Null }
+    if ($Compliance) { Connect-IPPSSession @params 3>&1 6>&1 | Send-OutputToDiagnostic }
+    else { Connect-ExchangeOnline @params 3>&1 6>&1 | Send-OutputToDiagnostic }
 
     $now = @(Get-ConnectionInformation -ErrorAction SilentlyContinue) | Where-Object { & $isWanted $_ } | Select-Object -Last 1
-    return [string]$now.UserPrincipalName
+    if (-not $now) { throw "$service sign in did not complete." }
+    Test-ConnectedAccount -Service $service -Connected $now.UserPrincipalName -Requested $AdminUPN
+    return [pscustomobject]@{ Account = [string]$now.UserPrincipalName; TenantId = [string]$now.TenantID }
 }
 
 function Connect-GraphSession {
@@ -399,7 +463,8 @@ function Connect-GraphSession {
 
     $params = @{ Scopes = $Scopes; ContextScope = 'Process'; NoWelcome = $true }
     if ($UseDeviceCode) { $params.UseDeviceCode = $true }
-    Connect-MgGraph @params | Out-Null
+    # The SDK writes the device code to the output stream, so send it to stderr, not Out-Null
+    Connect-MgGraph @params 3>&1 6>&1 | Send-OutputToDiagnostic
 
     $ctx = Get-MgContext
     if (-not $ctx) { throw 'Microsoft Graph sign in did not complete.' }

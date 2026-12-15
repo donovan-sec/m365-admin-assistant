@@ -114,4 +114,32 @@ Describe 'Get-PrivilegedRoleSummary' {
         $sum.EligibilityReadable | Should -BeFalse
         $sum.Warning             | Should -Match 'eligib'
     }
+
+    It 'is not complete when PIM eligibility could not be read' {
+        (Get-PrivilegedRoleSummary -Rows $script:rows -EligibilityReadable $false).Complete | Should -BeFalse
+    }
+}
+
+Describe 'Review fixes: PIM activations are not standing access' {
+    It 'leaves activated assignments out of standing access' {
+        $u1 = New-Principal -Upn 'standing@contoso.com'
+        $u2 = New-Principal -Upn 'justintime@contoso.com'
+        $rows = @(
+            New-Row -Principal $u1
+            ConvertTo-RoleAssignmentRow -RoleName 'Global Administrator' -RoleIsPrivileged $true -AssignmentType 'Active' -Principal $u2 -ActivatedViaPim
+            New-Row -Principal $u2 -Type 'Eligible'
+        )
+        $s = Get-PrivilegedRoleSummary -Rows $rows -EligibilityReadable $true -ActivationReadable $true
+        $s.UsersWithStandingPrivilegedAccess | Should -Be 1
+    }
+
+    It 'does not guess standing access when activations could not be read' {
+        $rows = @(New-Row -Principal (New-Principal); New-Row -Principal (New-Principal) -Type 'Eligible')
+        (Get-PrivilegedRoleSummary -Rows $rows -EligibilityReadable $true -ActivationReadable $false).UsersWithStandingPrivilegedAccess | Should -BeNullOrEmpty
+    }
+
+    It 'shortens custom role names' {
+        $r = New-Row -Principal (New-Principal -Upn 'g@x.com' -UserType 'Guest') -Role ('r' * 300)
+        @((Get-PrivilegedRoleSummary -Rows @($r) -EligibilityReadable $true).GuestsWithRoles)[0].Role.Length | Should -BeLessOrEqual 123
+    }
 }

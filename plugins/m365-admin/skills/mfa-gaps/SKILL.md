@@ -43,7 +43,7 @@ Progress goes to stderr. The JSON summary is the only thing on stdout. Every use
    - Members with `NoMfa`, then `PhoneOnly` (SMS and voice are the weakest MFA methods).
    - `RegisteredButNotAllowed`: users who registered a method the authentication methods policy doesn't allow, so it can't be used.
    - Guests without MFA: lower priority, because guests may complete MFA in their home tenant.
-   - `UnclassifiedMethods`: method names this skill doesn't recognize. List them; don't guess how strong they are.
+   - `UnclassifiedMethods`: method names this skill doesn't recognize, plus certificates (certificate-based authentication can be single factor, and the report doesn't say which). List them; don't guess how strong they are.
 3. Quote `Notes` once. Make clear that registration isn't enforcement, and offer to look at Conditional Access next if the user wants to know whether MFA is actually required.
 4. Path to the CSV.
 

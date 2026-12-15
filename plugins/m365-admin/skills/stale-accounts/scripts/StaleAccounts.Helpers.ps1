@@ -2,8 +2,10 @@
 # Pure functions for the stale-accounts skill. No tenant calls here, so they can be unit tested offline.
 . (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
 
-# Microsoft documents interactive sign in activity going back to April 2020
+# Microsoft documents interactive sign in activity going back to April 2020, and the last
+# successful sign in from December 1, 2023 (not backfilled)
 $script:SignInTrackingStart = [datetime]::SpecifyKind([datetime]'2020-04-01', 'Utc')
+$script:SuccessTrackingStart = [datetime]::SpecifyKind([datetime]'2023-12-01', 'Utc')
 
 function ConvertTo-StaleAccountRow {
     <#
@@ -12,8 +14,9 @@ function ConvertTo-StaleAccountRow {
     .DESCRIPTION
       lastSignInDateTime and lastNonInteractiveSignInDateTime record attempts, successful or
       not, so an unused account under password spray would look active. The last successful
-      sign in (recorded since December 2023, not backfilled) wins whenever Entra has one; the
-      attempt timestamps are only a fallback.
+      sign in (recorded since December 2023, not backfilled) decides the category. When the
+      window starts after December 2023, a missing success is conclusive: attempts alone never
+      make an account Active. Only windows reaching back before that fall back to attempts.
     #>
     [CmdletBinding()]
     param(
@@ -31,10 +34,12 @@ function ConvertTo-StaleAccountRow {
     $last  = if ($success) { $success } else { $attempt }
     $basis = if ($success) { 'Successful' } elseif ($attempt) { 'Attempt' } else { $null }
 
+    $successTracked = $Cutoff -ge $script:SuccessTrackingStart
     $category =
-        if ($last -and $last -ge $Cutoff) { 'Active' }
-        elseif ($last) { 'Stale' }
-        elseif ($created -and $created -ge $Cutoff) { 'NewNeverUsed' }
+        if ($success -and $success -ge $Cutoff) { 'Active' }
+        elseif (-not $success -and -not $successTracked -and $attempt -and $attempt -ge $Cutoff) { 'Active' }
+        elseif (-not $success -and $created -and $created -ge $Cutoff) { 'NewNeverUsed' }
+        elseif ($success -or $attempt) { 'Stale' }
         else { 'NeverSignedIn' }
 
     [pscustomobject]@{
@@ -47,6 +52,8 @@ function ConvertTo-StaleAccountRow {
         LastSeenBasis            = $basis
         DaysSince                = if ($last) { [int][math]::Floor(($Now - $last).TotalDays) } else { $null }
         AttemptsAfterLastSuccess = [bool]($success -and $attempt -and $attempt -gt $success.AddDays(1))
+        AttemptsWithNoSuccess    = [bool](-not $success -and $attempt)
+        RecentAttemptsWhileInactive = [bool]($category -ne 'Active' -and $attempt -and $attempt -ge $Cutoff)
         LastSuccessful           = $success
         LastInteractiveAttempt   = $interactive
         LastNonInteractive       = $nonInteractive
@@ -106,7 +113,7 @@ function Get-StaleAccountSummary {
         Guests                   = & $bucket @($enabled | Where-Object UserType -eq 'Guest')
         StaleOrUnusedLicensed    = @($flagged | Where-Object Licensed).Count
         StaleOrUnusedSynced      = @($flagged | Where-Object OnPremisesSynced).Count
-        SprayedWhileDormant      = @($flagged | Where-Object AttemptsAfterLastSuccess).Count
+        SprayedWhileDormant      = @($flagged | Where-Object RecentAttemptsWhileInactive).Count
         Oldest                   = @($oldest)
         Complete                 = $true
         DataNotes                = 'Last sign in can lag by up to 24 hours. Interactive activity goes back to April 2020; last successful sign in is recorded from December 2023 and not backfilled.'

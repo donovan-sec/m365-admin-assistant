@@ -36,12 +36,13 @@ The inbox rule pass makes one call per mailbox, so large tenants take a while. P
 
 ## Report back
 
-1. If `Complete` is `false` or `InboxRulesChecked` is `false`, say so first and quote `Warning`. Don't call the tenant clean when rules weren't checked.
+1. If `Complete` is `false`, say so first and quote `Warning`. Skipping inbox rules makes a run incomplete too. Don't call the tenant clean when rules weren't checked.
 2. One line: mailboxes scanned, mailboxes forwarding, how many externally, and what `ExternalForwardingControl.Interpretation` says.
 3. **Findings**, most serious first:
    - Forwards with `StealthActions` (delete, mark read, move to RSS Feeds or Deleted Items). This is a classic business email compromise pattern. Treat it as a possible active compromise and say so plainly.
    - External forwards from active users, especially with `KeepsCopy: false` (the owner never sees the mail).
-   - `DisabledUsersForwarding`: offboarded accounts still sending mail somewhere. Note `ForwardsToDisabledOrUnresolved`, where the receiver has also left or can't be resolved.
+   - `DisabledUsersForwarding`: offboarded accounts still sending mail somewhere. Note `ForwardsToDisabledUsers`, where the person receiving the mail has also left.
+   - In the CSV, `Active: False` marks a forward that doesn't run: a disabled rule, or a `ForwardingSmtpAddress` that Exchange ignores because `ForwardingAddress` is also set. Mention a stale external address there as cleanup, not as an active leak.
    - Org controls: `DefaultPolicyMode` of `On` or `Automatic`, any `CustomPoliciesAllowing`, or `DefaultRemoteDomainAutoForwardEnabled: true`. If the default policy is `Off`, external automatic forwards from mailboxes on that policy are blocked, but the settings are still worth cleaning up. Mail flow rules can also redirect mail; this skill doesn't check them.
 4. A short table of `TopExternalForwards` (mailbox, target, source, keeps copy).
 5. Path to the CSV.

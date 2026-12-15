@@ -38,7 +38,7 @@ Progress goes to stderr. The JSON summary is the only thing on stdout. Every acc
 
 1. One line: window, enabled accounts, and how many are stale or never used, members and guests separately.
 2. **Findings**, most serious first:
-   - `SprayedWhileDormant`: accounts with sign in attempts after their last success. Someone may be trying to get into an account nobody uses. These deserve a look first.
+   - `SprayedWhileDormant`: inactive accounts with sign in attempts inside the window, including accounts with no recorded success at all. Someone may be trying to get into an account nobody uses. These deserve a look first.
    - `NeverSignedIn` members created before the window: often leftover or test accounts.
    - Stale members, especially `OnPremisesSynced` ones (disable them on premises, or the sync turns them back on).
    - Stale guests: candidates for removal or an access review.

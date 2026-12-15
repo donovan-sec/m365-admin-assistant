@@ -39,7 +39,9 @@ function ConvertTo-RoleAssignmentRow {
         [Parameter(Mandatory)][ValidateSet('Active', 'Eligible')][string]$AssignmentType,
         [AllowNull()][string]$DirectoryScopeId = '/',
         [Parameter(Mandatory)][object]$Principal,
-        [string]$Via = 'Direct'
+        [string]$Via = 'Direct',
+        # Active only because someone activated a PIM eligible assignment: just in time, not standing
+        [switch]$ActivatedViaPim
     )
     $type = "$($Principal.'@odata.type')" -replace '^#microsoft\.graph\.', ''
     $isUser = $type -eq 'user'
@@ -47,6 +49,7 @@ function ConvertTo-RoleAssignmentRow {
         Role              = $RoleName
         RoleIsPrivileged  = $RoleIsPrivileged
         AssignmentType    = $AssignmentType
+        ActivatedViaPim   = [bool]$ActivatedViaPim
         Scope             = if ([string]::IsNullOrEmpty($DirectoryScopeId) -or $DirectoryScopeId -eq '/') { 'Tenant' } else { $DirectoryScopeId }
         PrincipalType     = $type
         PrincipalId       = "$($Principal.id)"
@@ -71,13 +74,14 @@ function Get-PrivilegedRoleSummary {
     param(
         [AllowEmptyCollection()][object[]]$Rows = @(),
         [Parameter(Mandatory)][bool]$EligibilityReadable,
+        [bool]$ActivationReadable = $false,
         [int]$ListLimit = 25
     )
     $key = { if ($_.UserPrincipalName) { $_.UserPrincipalName.ToLowerInvariant() } else { $_.PrincipalId } }
     $describe = {
         [pscustomobject]@{
             Principal = if ($_.UserPrincipalName) { $_.UserPrincipalName } else { Format-UntrustedText -Value $_.DisplayName }
-            Role      = $_.Role
+            Role      = Format-UntrustedText -Value $_.Role
             Type      = $_.AssignmentType
             Via       = Format-UntrustedText -Value $_.Via
         }
@@ -106,14 +110,21 @@ function Get-PrivilegedRoleSummary {
         }
     })
 
-    # Standing access: people with active privileged roles in a tenant that uses PIM eligibility
+    # Standing access: active privileged roles that weren't just activated through PIM. Only
+    # meaningful when the tenant uses PIM and activations could be told apart.
     $usesPim = @($Rows | Where-Object AssignmentType -eq 'Eligible').Count -gt 0
-    $standing = if ($usesPim) { @($users | Where-Object { $_.RoleIsPrivileged -and $_.AssignmentType -eq 'Active' } | ForEach-Object $key | Sort-Object -Unique).Count } else { $null }
+    $standing = if ($usesPim -and $ActivationReadable) {
+        @($users | Where-Object { $_.RoleIsPrivileged -and $_.AssignmentType -eq 'Active' -and -not $_.ActivatedViaPim } | ForEach-Object $key | Sort-Object -Unique).Count
+    } else { $null }
 
-    $warning = $null
+    $notes = [System.Collections.Generic.List[string]]::new()
     if (-not $EligibilityReadable) {
-        $warning = 'PIM eligible assignments could not be read (no PIM in the tenant, or the role lacks access), so only active assignments are counted. Someone eligible for a role can still activate it.'
+        $notes.Add('PIM eligible assignments could not be read (no PIM in the tenant, or the role lacks access), so only active assignments are counted. Someone eligible for a role can still activate it.')
     }
+    if ($usesPim -and -not $ActivationReadable) {
+        $notes.Add('PIM activations could not be told apart from permanent assignments, so standing access is not counted.')
+    }
+    $warning = if ($notes.Count) { $notes -join ' ' } else { $null }
 
     [pscustomobject]@{
         RolesWithHolders  = @($Rows | Select-Object -ExpandProperty Role -Unique).Count
@@ -132,7 +143,7 @@ function Get-PrivilegedRoleSummary {
         ServicePrincipalsWithPrivilegedRoles  = @($sps | ForEach-Object $describe | Select-Object -First $ListLimit)
         GroupsGrantingRoles                   = @($groups | Select-Object -First $ListLimit)
         EligibilityReadable                   = $EligibilityReadable
-        Complete                              = $true
+        Complete                              = $EligibilityReadable
         Warning                               = $warning
     }
 }

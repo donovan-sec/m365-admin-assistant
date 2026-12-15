@@ -38,6 +38,12 @@ Describe 'Get-AuthMethodStrength' {
         $r.Unclassified | Should -Be @('someNewMethod2027')
     }
 
+    It 'does not assume a certificate is phishing resistant, since it may be single factor' {
+        $r = Get-AuthMethodStrength -Methods @('mobilePhone', 'x509Certificate')
+        $r.Strongest    | Should -Be 'PhoneOrEmail'
+        $r.Unclassified | Should -Be @('x509Certificate')
+    }
+
     It 'ignores a temporary access pass' {
         (Get-AuthMethodStrength -Methods @('temporaryAccessPass')).Unclassified | Should -BeNullOrEmpty
     }

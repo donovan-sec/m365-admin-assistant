@@ -211,3 +211,79 @@ Describe 'Test-ConnectedAccount' {
         { Test-ConnectedAccount -Service 'Graph' -Connected 'other@contoso.com' -Requested 'admin@contoso.com' } | Should -Throw '*already open as other@contoso.com*'
     }
 }
+
+Describe 'Review fixes: shared helpers' {
+    It 'strips Unicode line and paragraph separators from tenant text' {
+        Format-UntrustedText -Value "a$([char]0x2028)b$([char]0x2029)c" | Should -Be 'a b c'
+    }
+
+    It 'neutralizes a leading line feed and full-width formula characters' -ForEach @(
+        @{ Value = "`n=1" }, @{ Value = "$([char]0xFF1D)1+1" }, @{ Value = "$([char]0xFF0B)1" }, @{ Value = "$([char]0xFF20)x" }
+    ) {
+        ConvertTo-CsvSafeValue -Value $Value | Should -Be ("'" + $Value)
+    }
+
+    It 'writes into a folder whose name has wildcard characters, not a lookalike' {
+        $root = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid())
+        try {
+            $p = Initialize-ReportFile -Skill 's' -Label 'l' -OutputDirectory (Join-Path $root 'client[1]')
+            (Split-Path (Split-Path $p -Parent) -Leaf) | Should -Be 'client[1]'
+        }
+        finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'does not duplicate output when a call fails part way and is retried' {
+        $script:calls = 0
+        $err = New-HttpError -Status 429
+        $r = @(Invoke-WithRetry -What 't' -BaseDelaySeconds 0 -ScriptBlock {
+            $script:calls++
+            1; 2; 3
+            if ($script:calls -eq 1) { throw $err }
+            4
+        })
+        $r | Should -Be @(1, 2, 3, 4)
+    }
+
+    It 'leaves the caller''s error history alone' {
+        $Error.Clear()
+        Write-Error 'earlier problem' -ErrorAction SilentlyContinue
+        Invoke-WithRetry -What 't' -BaseDelaySeconds 0 -ScriptBlock { 'ok' } | Out-Null
+        "$($Error[0])" | Should -Match 'earlier problem'
+    }
+
+    It 'does not let its own variables shadow the caller''s' {
+        $i = 'caller-i'
+        Invoke-WithRetry -What 't' -BaseDelaySeconds 0 -ScriptBlock { $i } | Should -Be 'caller-i'
+    }
+}
+
+Describe 'Invoke-SkillMain' {
+    It 'passes output through and keeps warnings, host and information off the output stream' {
+        $out = @(Invoke-SkillMain -ScriptBlock {
+            Write-Warning 'warn'
+            Write-Host 'host'
+            Write-Information 'info' -InformationAction Continue
+            Write-Verbose 'verbose' -Verbose
+            '{"json":true}'
+        } 2>$null)
+        $out | Should -Be @('{"json":true}')
+    }
+
+    It 'still throws terminating errors' {
+        { Invoke-SkillMain -ScriptBlock { throw 'boom' } } | Should -Throw 'boom'
+    }
+}
+
+Describe 'Test-SameTenant' {
+    It 'passes when the tenants match, case insensitive' {
+        { Test-SameTenant -ExchangeTenantId 'ABC' -GraphTenantId 'abc' } | Should -Not -Throw
+    }
+
+    It 'passes when one side is unknown' {
+        { Test-SameTenant -ExchangeTenantId $null -GraphTenantId 'abc' } | Should -Not -Throw
+    }
+
+    It 'stops when Graph and Purview are signed in to different tenants' {
+        { Test-SameTenant -ExchangeTenantId 'tenant-a' -GraphTenantId 'tenant-b' } | Should -Throw '*different tenants*'
+    }
+}

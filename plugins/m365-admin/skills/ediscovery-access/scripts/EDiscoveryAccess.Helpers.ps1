@@ -122,7 +122,7 @@ function Get-EDiscoveryAccessSummary {
         ForEach-Object {
             [pscustomobject]@{
                 Action    = "$($_.Action)"
-                RunBy     = "$($_.RunBy)"
+                RunBy     = Format-UntrustedText -Value $_.RunBy
                 StartUtc  = ConvertTo-UtcDateTime -Value $_.JobStartTime
                 Status    = "$($_.Status)"
             }
@@ -138,7 +138,8 @@ function Get-EDiscoveryAccessSummary {
         EDiscoveryAdmins       = @($CaseAdmins | Select-Object -First $ListLimit)
         CasesVisible           = $CasesVisible
         RecentExportsAndPurges = $risky
-        Gaps                   = @($Gaps)
+        ActionsCoverage        = 'Exports and purges come from Content Search actions (Get-ComplianceSearchAction). Exports and purges run inside eDiscovery (Premium) cases or review sets are not listed here; check the audit log for those.'
+        Gaps                   = @($Gaps | ForEach-Object { Format-UntrustedText -Value $_ -MaxLength 400 })
         Complete               = (@($Gaps).Count -eq 0)
     }
 }
