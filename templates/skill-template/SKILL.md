@@ -30,7 +30,16 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-YourSkill.ps1" -Param <value>
 ```
 
-The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only, never the current directory). Pass every record through `ConvertTo-CsvSafeRecord` before `Export-Csv`, and include `Complete` in the summary for any paged query.
+The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only, never the current directory). Progress goes to stderr.
+
+Build the script on `lib/M365Admin.Common.ps1` (dot-source it from your `*.Helpers.ps1`):
+
+- `Connect-ExoSession` / `Connect-GraphSession` for sign in, with only the read scopes the skill needs.
+- `Invoke-WithRetry` and `Invoke-GraphPagedRequest` for tenant calls, so throttling is retried and a partial read throws.
+- `Initialize-ReportFile` and `Export-ReportCsv` for the CSV: formula-safe, ISO 8601 UTC, never overwritten.
+- `Write-Diagnostic` for progress, so stdout stays clean JSON.
+- `Format-UntrustedText` for any tenant text that goes into the JSON summary. Keep free text an attacker could choose (rule names, subjects, search names) in the CSV only.
+- Include `Complete` (and a `Warning` or `Gaps`) in the summary whenever part of the read can fail.
 
 ## Report back
 

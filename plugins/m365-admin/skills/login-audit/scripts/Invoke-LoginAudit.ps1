@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.4
 <#
 .SYNOPSIS
   Read-only sign-in audit for one Microsoft 365 user from the Unified Audit Log.
@@ -38,7 +38,7 @@ param(
     [ValidateRange(1, 180)]
     [int]$Days = 30,
 
-    [string]$OutputDirectory = (Join-Path $HOME '.m365-admin-skills' 'reports'),
+    [string]$OutputDirectory,
 
     [string]$AdminUPN
 )
@@ -47,21 +47,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'LoginAudit.Helpers.ps1')
 
 # 1. Connect to Exchange Online (interactive or existing session only, never stored secrets)
-if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
-    throw 'ExchangeOnlineManagement is not installed. Run: Install-Module ExchangeOnlineManagement -Scope CurrentUser'
-}
-Import-Module ExchangeOnlineManagement
-
-$connected = Get-ConnectionInformation -ErrorAction SilentlyContinue |
-    Where-Object { $_.State -eq 'Connected' } | Select-Object -First 1
-if ($connected -and $AdminUPN -and $connected.UserPrincipalName -ne $AdminUPN) {
-    throw "An Exchange Online session is already open as $($connected.UserPrincipalName), not $AdminUPN. Run Disconnect-ExchangeOnline first, or drop -AdminUPN."
-}
-if (-not $connected) {
-    $connectParams = @{ ShowBanner = $false }
-    if ($AdminUPN) { $connectParams.UserPrincipalName = $AdminUPN }
-    Connect-ExchangeOnline @connectParams
-}
+$signedInAs = Connect-ExoSession -AdminUPN $AdminUPN
 
 # 2. Make sure audit ingestion is on, otherwise an empty result is misleading
 try {
@@ -70,7 +56,7 @@ try {
     }
 }
 catch [System.Management.Automation.CommandNotFoundException] {
-    Write-Warning 'Could not confirm audit ingestion status (Get-AdminAuditLogConfig not available to this role).'
+    Write-Diagnostic 'Could not confirm audit ingestion status (Get-AdminAuditLogConfig not available to this role).'
 }
 
 # 3. Page through results (ReturnLargeSet caps at 50,000 records per session)
@@ -81,11 +67,13 @@ $raw       = [System.Collections.Generic.List[object]]::new()
 $expected  = 0
 
 do {
-    $batch = Search-UnifiedAuditLog -StartDate $startDate -EndDate $endDate `
-        -UserIds $UserPrincipalName `
-        -RecordType AzureActiveDirectoryStsLogon `
-        -Operations UserLoggedIn, UserLoginFailed `
-        -SessionId $sessionId -SessionCommand ReturnLargeSet -ResultSize 5000
+    $batch = Invoke-WithRetry -What 'Search-UnifiedAuditLog' -ScriptBlock {
+        Search-UnifiedAuditLog -StartDate $startDate -EndDate $endDate `
+            -UserIds $UserPrincipalName `
+            -RecordType AzureActiveDirectoryStsLogon `
+            -Operations UserLoggedIn, UserLoginFailed `
+            -SessionId $sessionId -SessionCommand ReturnLargeSet -ResultSize 5000
+    }
 
     if ($batch) {
         $raw.AddRange([object[]]@($batch))
@@ -102,23 +90,16 @@ $events = $raw |
     ConvertFrom-LoginAuditRecord |
     Sort-Object TimeUtc
 
-# 5. Write the CSV (owner only, formulas neutralized) and print the summary
-$isDefaultDir = -not $PSBoundParameters.ContainsKey('OutputDirectory')
-New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-if ($isDefaultDir -and -not $IsWindows) { & chmod 700 $OutputDirectory }
-
-$safeName = $UserPrincipalName -replace '[^A-Za-z0-9._-]', '_'
-$csvPath  = Join-Path $OutputDirectory ("login-audit_{0}_{1:yyyyMMddTHHmmssZ}.csv" -f $safeName, (Get-Date).ToUniversalTime())
-# No -Force: a name collision fails loudly instead of overwriting an earlier report
-New-Item -ItemType File -Path $csvPath | Out-Null
-if (-not $IsWindows) { & chmod 600 $csvPath }
-@($events) | ConvertTo-CsvSafeRecord | Export-Csv -Path $csvPath -Encoding utf8
+# 5. Write the CSV (owner only, formulas neutralized, UTC) and print the summary
+$csvPath = Initialize-ReportFile -Skill 'login-audit' -Label $UserPrincipalName -OutputDirectory $OutputDirectory
+Export-ReportCsv -Path $csvPath -Records @($events)
 
 $summary = Get-LoginAuditSummary -UserPrincipalName $UserPrincipalName -Days $Days -Events @($events)
+$summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue $signedInAs
 $summary | Add-Member -NotePropertyName Complete -NotePropertyValue $retrieval.Complete
 $summary | Add-Member -NotePropertyName ExpectedRecords -NotePropertyValue $retrieval.ExpectedRecords
 $summary | Add-Member -NotePropertyName RetrievedRecords -NotePropertyValue $retrieval.RetrievedRecords
-$summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue (Resolve-Path $csvPath).Path
+$summary | Add-Member -NotePropertyName CsvPath -NotePropertyValue $csvPath
 if ($retrieval.Warning) {
     $summary | Add-Member -NotePropertyName Warning -NotePropertyValue $retrieval.Warning
 }

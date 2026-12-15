@@ -9,7 +9,7 @@
     {
       "name": "m365-admin",
       "source": "./plugins/m365-admin",
-      "description": "Chat-driven Microsoft 365 tenant audits (sign-ins, mailboxes, guests and more) powered by Exchange Online and Microsoft Graph PowerShell.",
+      "description": "Chat-driven Microsoft 365 security audits (sign-ins, mail forwarding, admin roles, stale accounts, MFA gaps, eDiscovery access) powered by Exchange Online and Microsoft Graph PowerShell.",
       "category": "security",
       "keywords": ["microsoft-365", "entra-id", "exchange-online", "powershell", "audit", "iam"]
     }
