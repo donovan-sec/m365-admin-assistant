@@ -18,8 +18,9 @@
   undone. Microsoft removes at most 10 items per mailbox per purge, doesn't purge unindexed
   items or Teams messages, and keeps anything under a hold.
 
-  Windows only: Microsoft doesn't offer Security & Compliance PowerShell (Connect-IPPSSession)
-  in PowerShell 7 on macOS or Linux.
+  Platforms: Microsoft's docs say Security & Compliance PowerShell (Connect-IPPSSession) isn't
+  available in PowerShell 7 on macOS or Linux, but it has worked on macOS in practice. The
+  script tries anywhere and explains the docs if the sign in fails off Windows.
 
 .PARAMETER Mode
   Preview or Execute. Required, so every command says which one it is.
@@ -53,7 +54,7 @@
   someone else.
 
 .NOTES
-  Needs ExchangeOnlineManagement 3.9.0 or later and Windows.
+  Needs ExchangeOnlineManagement 3.9.0 or later.
   Roles: Compliance Search or eDiscovery Manager to search, plus the Search And Purge role
   (Purview role groups Organization Management or Data Investigator) to delete.
 #>
@@ -80,10 +81,6 @@ $ErrorActionPreference = 'Stop'
 Invoke-SkillMain -ScriptBlock {
     Write-ChangeBanner -Skill 'purge-email' -Mode $Mode
 
-    if (-not $IsWindows) {
-        throw "purge-email needs Windows. Microsoft doesn't offer Security & Compliance PowerShell (Connect-IPPSSession) in PowerShell 7 on macOS or Linux. Run it from a Windows machine, or use the Microsoft Defender or Purview portal."
-    }
-
     # Check every input before signing in
     $query = $null
     if ($Mode -eq 'Execute' -or $SearchName) {
@@ -100,7 +97,13 @@ Invoke-SkillMain -ScriptBlock {
     if (-not $locations) { $locations = @('All') }
 
     # 1. Sign in to Security & Compliance with a search only session
-    $session = Connect-ExoSession -SearchOnlySession -AdminUPN $AdminUPN
+    try {
+        $session = Connect-ExoSession -SearchOnlySession -AdminUPN $AdminUPN
+    }
+    catch {
+        if ($IsWindows) { throw }
+        throw "Security & Compliance sign in failed. Microsoft's docs say Connect-IPPSSession isn't supported in PowerShell 7 on macOS or Linux, although it often works; if this keeps failing, run the skill on Windows or use the Defender or Purview portal. Raw error: $($_.Exception.Message)"
+    }
 
     $waitFor = {
         param([scriptblock]$Read, [string]$What)

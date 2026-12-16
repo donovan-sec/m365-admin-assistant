@@ -12,7 +12,7 @@ Every skill documents the smallest role or scope it needs, checked against Micro
 | `ediscovery-access` | No | ExchangeOnlineManagement 3.x, Microsoft.Graph.Authentication | Role Management (Organization Management role group) in Purview, plus Global Reader for Graph. [Read this first](#ediscovery-access) | `RoleManagement.Read.Directory`, `GroupMember.Read.All` | none | No |
 | `revoke-sessions` | **Yes**: signs users out | Microsoft.Graph.Authentication | Helpdesk Administrator (User Administrator, Authentication Administrator or Privileged Authentication Administrator also work; signing out an admin needs a role at least as high) | Preview: `User.Read.All`. Real run adds `User.RevokeSessions.All` | none | No |
 | `block-sender` | **Yes**: adds Tenant Allow/Block List entries | ExchangeOnlineManagement 3.x | Security Operator role group, assigned in the Exchange admin center (Security Administrator or Organization Management also work) | none | none | No |
-| `purge-email` | **Yes**: deletes mail | ExchangeOnlineManagement **3.9.0+**, **Windows only** | Compliance Search (or eDiscovery Manager) to search, plus Search And Purge to delete: Purview Organization Management or Data Investigator | none | none | No |
+| `purge-email` | **Yes**: deletes mail | ExchangeOnlineManagement **3.9.0+** ([platform note](#supported-platforms)) | Compliance Search (or eDiscovery Manager) to search, plus Search And Purge to delete: Purview Organization Management or Data Investigator | none | none | No |
 | `compromised-account` | **Yes**: disables the account and signs it out | Microsoft.Graph.Authentication, ExchangeOnlineManagement 3.x | User Administrator or Authentication Administrator for users without an admin role; Privileged Authentication Administrator for most admins. Inbox rules need [a role that includes `Get-InboxRule`](#inbox-rules) | Preview: `User.Read.All`, `UserAuthenticationMethod.Read.All`, `AuditLog.Read.All`. Real run adds `User.EnableDisableAccount.All`, `User.RevokeSessions.All` | Sign in logs need Entra ID P1 or P2 | No |
 | `risky-users` | No | Microsoft.Graph.Authentication | Security Reader (or Global Reader, Security Operator, Security Administrator) | `IdentityRiskyUser.Read.All`, `IdentityRiskEvent.Read.All` | Entra ID P2 | No |
 
@@ -21,7 +21,7 @@ Every skill documents the smallest role or scope it needs, checked against Micro
 From Microsoft's [Exchange Online PowerShell module](https://learn.microsoft.com/powershell/exchange/exchange-online-powershell-v2) page:
 
 - `ExchangeOnlineManagement` 3.5 to 3.9 need PowerShell 7.4 or later; 3.10 and later need PowerShell 7.6 or later.
-- Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux. That affects `ediscovery-access` and `purge-email`; run them on Windows.
+- Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux, per that page. That affects `ediscovery-access` and `purge-email`. In practice it has worked on macOS (compliance search and purge ran there many times in 2025), so treat Windows as the supported platform and macOS as works but unsupported. Not yet confirmed with the 3.9.0+ search only session these skills now use.
 - Exchange Online and Microsoft Graph skills run on Windows, macOS and Linux.
 
 Graph scopes are requested at sign in and only the ones listed are asked for. The first run in a tenant may need an admin to consent to them for Microsoft Graph Command Line Tools.

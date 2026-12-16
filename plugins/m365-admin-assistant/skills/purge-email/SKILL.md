@@ -1,6 +1,6 @@
 ---
 name: purge-email
-description: CHANGES THE TENANT. Finds a phishing or malicious email across every mailbox with a Microsoft Purview content search, shows how many copies landed where, then deletes them (soft delete by default) after the admin says yes, with an action log. Windows only. Use when asked to pull, purge, remove, recall or delete a phishing email from everyone's mailbox, or clean up after a malicious message was delivered.
+description: CHANGES THE TENANT. Finds a phishing or malicious email across every mailbox with a Microsoft Purview content search, shows how many copies landed where, then deletes them (soft delete by default) after the admin says yes, with an action log. Use when asked to pull, purge, remove, recall or delete a phishing email from everyone's mailbox, or clean up after a malicious message was delivered.
 argument-hint: <sender@domain> ["subject phrase"] [start yyyy-MM-dd] [end yyyy-MM-dd]
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-PurgeEmail.ps1" -Mode Preview *)
 ---
@@ -37,7 +37,7 @@ Pass `-AdminUPN <admin@domain>` if the admin names the account they expect to us
 
 ## Prerequisites
 
-- **Windows** with PowerShell 7.4+. Microsoft doesn't offer Security & Compliance PowerShell in PowerShell 7 on macOS or Linux. On a Mac, say so and point the admin to the Microsoft Defender portal (Plan 2 remediation) or the Purview portal instead.
+- PowerShell 7.4+. Microsoft's docs say Security & Compliance PowerShell isn't available in PowerShell 7 on macOS or Linux, but it has worked on macOS in practice, so the script tries on any platform. If sign in fails on a Mac, the error says so; then suggest Windows, or the Microsoft Defender or Purview portal.
 - `ExchangeOnlineManagement` **3.9.0 or later** (the search cmdlets need a search only session).
 - Purview roles: **Compliance Search** (or eDiscovery Manager) to search, plus **Search And Purge** to delete. Organization Management and Data Investigator in the Purview portal have both. Exchange Online's Organization Management role group is a different group and isn't enough.
 - If the tenant has Microsoft Defender for Office 365 Plan 2, Microsoft recommends its Defender remediation process ("Remediate malicious email delivered in Office 365") over content search purges. Mention it.

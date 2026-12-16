@@ -23,7 +23,7 @@ Incident response (changes your tenant, previews and asks first):
 - **Compromised account** (`compromised-account`): "I think jdoe got hacked." Gathers recent sign ins, newly added MFA methods, forwarding and suspicious inbox rules, then disables the account and signs it out everywhere. Needs User Administrator.
 - **Revoke sessions** (`revoke-sessions`): "Sign jdoe out of everything." Revokes refresh tokens and browser sessions for one or more users. Needs Helpdesk Administrator.
 - **Block sender** (`block-sender`): "Block billing@evil.example." Adds senders or domains to the Tenant Allow/Block List with an expiry, and refuses to block your own domain. Needs Security Operator.
-- **Purge email** (`purge-email`): "Pull this phishing email out of every mailbox." Searches every mailbox, shows the counts, then soft deletes the copies. Windows only. Needs the Search And Purge role in Purview.
+- **Purge email** (`purge-email`): "Pull this phishing email out of every mailbox." Searches every mailbox, shows the counts, then soft deletes the copies. Needs the Search And Purge role in Purview.
 
 ## Install
 

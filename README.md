@@ -78,7 +78,7 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 | 🚨 | [`compromised-account`](plugins/m365-admin-assistant/skills/compromised-account/SKILL.md) | "I think jdoe got hacked. What happened, and lock it down" | User Administrator |
 | 🚪 | [`revoke-sessions`](plugins/m365-admin-assistant/skills/revoke-sessions/SKILL.md) | "Sign jdoe out of everything" | Helpdesk Administrator |
 | ⛔ | [`block-sender`](plugins/m365-admin-assistant/skills/block-sender/SKILL.md) | "Block billing@evil.example for 30 days" | Security Operator |
-| 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" (Windows) | Search And Purge (Purview) |
+| 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" | Search And Purge (Purview) |
 
 These four always run a preview first, tell you exactly what will change, and wait for your yes. Then they log every action to a private CSV.
 
