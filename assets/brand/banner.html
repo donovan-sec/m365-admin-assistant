@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:440px;font-family:Inter,sans-serif;overflow:hidden}
+.b{position:relative;width:1280px;height:440px;padding:56px 64px;display:flex;align-items:center;gap:48px;
+ background:radial-gradient(ellipse at 85% 10%,rgba(56,189,248,.28),transparent 55%),linear-gradient(135deg,#071229 0%,#0B1F52 55%,#163FA8 100%);}
+.b:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:40px 40px}
+.l{position:relative;flex:1}
+.logo{width:96px;height:96px;margin-bottom:24px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+h1{color:#fff;font:800 54px/1.05 'Inter Display',Inter;letter-spacing:-1.5px}
+p{color:#C7D7FE;font:500 23px/1.4 Inter;margin-top:14px;max-width:560px}
+.pills{display:flex;gap:10px;margin-top:26px}
+.pill{font:600 15px Inter;color:#E0F2FE;background:rgba(125,211,252,.12);border:1px solid rgba(125,211,252,.35);padding:7px 14px;border-radius:999px}
+.chat{position:relative;width:490px;flex:none;background:rgba(255,255,255,.97);border-radius:20px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.bar{display:flex;gap:7px;margin-bottom:18px}.bar i{width:11px;height:11px;border-radius:50%;background:#CBD5E1}
+.u{margin-left:auto;width:max-content;max-width:440px;background:#1D4ED8;color:#fff;font:500 15.5px/1.4 Inter;padding:11px 15px;border-radius:16px 16px 4px 16px}
+.a{margin-top:14px;background:#F1F5F9;border-radius:16px 16px 16px 4px;padding:14px 16px;color:#0F172A}
+.run{font:500 12.5px 'JetBrains Mono';color:#475569;margin-bottom:9px}
+.run b{color:#1D4ED8}
+.f{font:500 15px/1.5 Inter;display:flex;gap:9px;align-items:baseline}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;transform:translateY(-1px)}
+</style></head><body><div class="b">
+<div class="l">
+ <img class="logo" src="icon.svg">
+ <h1>M365 Admin Assistant</h1>
+ <p>Your Microsoft 365 PowerShell, run for you by Claude. Just ask in plain English.</p>
+ <div class="pills"><span class="pill">No command line</span><span class="pill">Read only</span><span class="pill">Least privilege</span></div>
+</div>
+<div class="chat">
+ <div class="bar"><i></i><i></i><i></i></div>
+ <div class="u">Which admins don't have phishing resistant MFA?</div>
+ <div class="a">
+  <div class="run">ran <b>mfa-gaps</b> · Reports Reader · read only</div>
+  <div class="f"><span class="dot" style="background:#DC2626"></span>3 admins have no phishing resistant method</div>
+  <div class="f"><span class="dot" style="background:#F59E0B"></span>1 Global Admin uses SMS only</div>
+  <div class="f"><span class="dot" style="background:#16A34A"></span>Full list saved to a private CSV report</div>
+ </div>
+</div>
+</div></body></html>

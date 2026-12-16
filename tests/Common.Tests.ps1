@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'lib' 'M365Admin.Common.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'lib' 'M365Admin.Common.ps1')
 
     # CI has no Graph module, and Pester can only mock a command that exists
     if (-not (Get-Command Invoke-MgGraphRequest -ErrorAction SilentlyContinue)) {

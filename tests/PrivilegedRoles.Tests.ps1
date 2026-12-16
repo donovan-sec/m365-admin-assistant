@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'privileged-roles' 'scripts' 'PrivilegedRoles.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'privileged-roles' 'scripts' 'PrivilegedRoles.Helpers.ps1')
 
     function New-Principal {
         param([string]$Type = 'user', [string]$Id = ([guid]::NewGuid().ToString()), [string]$Name = 'Someone', [string]$Upn,

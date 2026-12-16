@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'stale-accounts' 'scripts' 'StaleAccounts.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'stale-accounts' 'scripts' 'StaleAccounts.Helpers.ps1')
 
     $script:now = [datetime]::SpecifyKind([datetime]'2026-12-15T12:00:00', 'Utc')
     $script:cutoff = $script:now.AddDays(-180)

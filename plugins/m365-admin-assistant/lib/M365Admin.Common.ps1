@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 <#
-  Shared helpers for every m365-admin skill. Each skill's *.Helpers.ps1 dot-sources this file.
+  Shared helpers for every M365 Admin Assistant skill. Each skill's *.Helpers.ps1 dot-sources this file.
 
   Nothing here changes a tenant. The Connect-* functions only sign in or reuse an open session.
   Pure functions (no tenant calls) are unit tested in tests/Common.Tests.ps1.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1A3D"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.75" cy="0.2" r="0.7">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="224" fill="url(#glow)"/>
+  <!-- chat bubble with tail -->
+  <path d="M300 250 H724 a96 96 0 0 1 96 96 V614 a96 96 0 0 1 -96 96 H420 L292 808 L316 710 H300 a96 96 0 0 1 -96 -96 V346 a96 96 0 0 1 96 -96 Z" fill="#FFFFFF"/>
+  <!-- PowerShell style prompt -->
+  <polyline points="318,378 438,480 318,582" fill="none" stroke="#1D4ED8" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="482" y="548" width="220" height="64" rx="32" fill="#1D4ED8"/>
+  <!-- assistant sparkle -->
+  <path d="M800 150 C812 214 826 228 890 240 C826 252 812 266 800 330 C788 266 774 252 710 240 C774 228 788 214 800 150 Z" fill="#7DD3FC"/>
+</svg>

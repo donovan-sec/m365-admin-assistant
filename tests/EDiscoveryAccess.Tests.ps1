@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'ediscovery-access' 'scripts' 'EDiscoveryAccess.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'ediscovery-access' 'scripts' 'EDiscoveryAccess.Helpers.ps1')
 
     function New-RoleGroup {
         param([string]$Name, [string[]]$Roles)

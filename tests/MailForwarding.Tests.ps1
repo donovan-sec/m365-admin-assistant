@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'mail-forwarding' 'scripts' 'MailForwarding.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'mail-forwarding' 'scripts' 'MailForwarding.Helpers.ps1')
 
     $script:accepted = @('contoso.com', 'contoso.onmicrosoft.com')
 

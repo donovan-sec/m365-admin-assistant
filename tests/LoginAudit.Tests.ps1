@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'login-audit' 'scripts' 'LoginAudit.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'login-audit' 'scripts' 'LoginAudit.Helpers.ps1')
 
     function New-FakeRecord {
         param([string]$Operation, [string]$Ip, [int]$ErrorNumber = 0, [string]$UserAgent = 'Mozilla/5.0', [string]$Time = '2026-12-01T14:00:00')

@@ -1,5 +1,5 @@
 BeforeAll {
-    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin' 'skills' 'mfa-gaps' 'scripts' 'MfaGaps.Helpers.ps1')
+    . (Join-Path $PSScriptRoot '..' 'plugins' 'm365-admin-assistant' 'skills' 'mfa-gaps' 'scripts' 'MfaGaps.Helpers.ps1')
 
     function New-Detail {
         param([string]$Upn = 'a@contoso.com', [string]$Type = 'member', [bool]$Admin = $false, [bool]$Registered = $true,
