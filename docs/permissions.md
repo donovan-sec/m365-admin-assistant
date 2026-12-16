@@ -1,6 +1,6 @@
 # Permissions by skill
 
-Every skill documents the smallest role or scope it needs, checked against Microsoft's documentation. None of them require Global Admin. "Verified live" means the skill has been run end to end against a real tenant with the role listed; until then, the role comes from Microsoft's docs and the skill has only been tested offline.
+Every skill documents the smallest role or scope it needs, checked against Microsoft's documentation. None of them require Global Admin. Skills that change the tenant ask for their write scopes only on the real run; the preview signs in with read scopes. "Verified live" means the skill has been run end to end against a real tenant with the role listed; until then, the role comes from Microsoft's docs and the skill has only been tested offline.
 
 | Skill | Changes tenant | Modules | Least-privilege role | Graph delegated scopes | License | Verified live |
 |---|---|---|---|---|---|---|
@@ -10,13 +10,18 @@ Every skill documents the smallest role or scope it needs, checked against Micro
 | `stale-accounts` | No | Microsoft.Graph.Authentication | Reports Reader | `User.Read.All`, `AuditLog.Read.All` | Entra ID P1 or P2 | No |
 | `mfa-gaps` | No | Microsoft.Graph.Authentication | Reports Reader (or Security Reader, Global Reader) | `AuditLog.Read.All` | Entra ID P1 or P2 | No |
 | `ediscovery-access` | No | ExchangeOnlineManagement 3.x, Microsoft.Graph.Authentication | Role Management (Organization Management role group) in Purview, plus Global Reader for Graph. [Read this first](#ediscovery-access) | `RoleManagement.Read.Directory`, `GroupMember.Read.All` | none | No |
+| `revoke-sessions` | **Yes**: signs users out | Microsoft.Graph.Authentication | Helpdesk Administrator (User Administrator, Authentication Administrator or Privileged Authentication Administrator also work; signing out an admin needs a role at least as high) | Preview: `User.Read.All`. Real run adds `User.RevokeSessions.All` | none | No |
+| `block-sender` | **Yes**: adds Tenant Allow/Block List entries | ExchangeOnlineManagement 3.x | Security Operator role group, assigned in the Exchange admin center (Security Administrator or Organization Management also work) | none | none | No |
+| `purge-email` | **Yes**: deletes mail | ExchangeOnlineManagement **3.9.0+**, **Windows only** | Compliance Search (or eDiscovery Manager) to search, plus Search And Purge to delete: Purview Organization Management or Data Investigator | none | none | No |
+| `compromised-account` | **Yes**: disables the account and signs it out | Microsoft.Graph.Authentication, ExchangeOnlineManagement 3.x | User Administrator or Authentication Administrator for users without an admin role; Privileged Authentication Administrator for most admins. Inbox rules need [a role that includes `Get-InboxRule`](#inbox-rules) | Preview: `User.Read.All`, `UserAuthenticationMethod.Read.All`, `AuditLog.Read.All`. Real run adds `User.EnableDisableAccount.All`, `User.RevokeSessions.All` | Sign in logs need Entra ID P1 or P2 | No |
+| `risky-users` | No | Microsoft.Graph.Authentication | Security Reader (or Global Reader, Security Operator, Security Administrator) | `IdentityRiskyUser.Read.All`, `IdentityRiskEvent.Read.All` | Entra ID P2 | No |
 
 ## Supported platforms
 
 From Microsoft's [Exchange Online PowerShell module](https://learn.microsoft.com/powershell/exchange/exchange-online-powershell-v2) page:
 
 - `ExchangeOnlineManagement` 3.5 to 3.9 need PowerShell 7.4 or later; 3.10 and later need PowerShell 7.6 or later.
-- Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux. That affects `ediscovery-access` only; run it on Windows.
+- Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux. That affects `ediscovery-access` and `purge-email`; run them on Windows.
 - Exchange Online and Microsoft Graph skills run on Windows, macOS and Linux.
 
 Graph scopes are requested at sign in and only the ones listed are asked for. The first run in a tenant may need an admin to consent to them for Microsoft Graph Command Line Tools.
@@ -28,6 +33,12 @@ Graph scopes are requested at sign in and only the ones listed are asked for. Th
 - **Sign in activity**: [List users](https://learn.microsoft.com/graph/api/user-list) (signInActivity needs Entra ID P1 or P2 and `AuditLog.Read.All`) and [Manage inactive user accounts](https://learn.microsoft.com/entra/identity/monitoring-health/howto-manage-inactive-user-accounts) (Reports Reader is the least privileged role).
 - **MFA registration**: [List userRegistrationDetails](https://learn.microsoft.com/graph/api/authenticationmethodsroot-list-userregistrationdetails) (Reports Reader, Security Reader, Security Administrator, Global Reader) and [Authentication Methods Activity](https://learn.microsoft.com/entra/identity/authentication/howto-authentication-methods-activity) (Entra ID P1 or P2).
 - **Inbox rules**: [Get-InboxRule](https://learn.microsoft.com/powershell/module/exchangepowershell/get-inboxrule) notes that it doesn't work for View-Only Organization Management or Global Reader.
+- **Revoking sessions**: [user: revokeSignInSessions](https://learn.microsoft.com/graph/api/user-revokesigninsessions) (least privileged scope `User.RevokeSessions.All`; doesn't revoke external users; takes a few minutes).
+- **Disabling an account**: [Update user](https://learn.microsoft.com/graph/api/user-update) (`accountEnabled` needs `User.EnableDisableAccount.All` plus `User.Read.All`; who can disable whom depends on the target's roles).
+- **Authentication methods**: [List methods](https://learn.microsoft.com/graph/api/authentication-list-methods) (`UserAuthenticationMethod.Read.All`).
+- **Blocking senders**: [Allow or block email using the Tenant Allow/Block List](https://learn.microsoft.com/defender-office-365/tenant-allow-block-list-email-spoof-configure) (roles, the outbound block, subdomain behavior, 90 day maximum in the portal) and [New-TenantAllowBlockListItems](https://learn.microsoft.com/powershell/module/exchangepowershell/new-tenantallowblocklistitems).
+- **Purging email**: [Search for and delete email messages](https://learn.microsoft.com/purview/ediscovery-search-for-and-delete-email-messages) (10 items per mailbox per purge, 50,000 mailbox limit, roles) and [Connect to Security & Compliance PowerShell](https://learn.microsoft.com/powershell/exchange/connect-to-scc-powershell) (module 3.9.0 and `-EnableSearchOnlySession`).
+- **Risky users**: [List riskyUsers](https://learn.microsoft.com/graph/api/riskyuser-list) (Global Reader, Security Operator, Security Reader, Security Administrator; the API requires Entra ID P2) and [List riskDetections](https://learn.microsoft.com/graph/api/riskdetection-list).
 - **Purview role groups**: [Permissions in the Microsoft Purview portal](https://learn.microsoft.com/purview/purview-permissions) says viewing role groups needs Global Administrator or the Role Management role, which is only in Organization Management. The same page maps Entra roles to Purview role groups.
 
 ## Inbox rules
@@ -78,3 +89,14 @@ This is the one skill that can't run on a reader role. Microsoft documents that 
 - The JSON summary Claude reads first leaves out free-text fields an attacker could choose (inbox rule names, search names), and shortens display names. Those only appear in the CSV.
 - Every summary says whether the read was `Complete`, so a short or partial read is never presented as a full result.
 - Progress and warnings go to stderr. stdout carries only the JSON summary.
+
+## Skills that change the tenant
+
+`revoke-sessions`, `block-sender`, `purge-email` and `compromised-account` change the tenant. All four work the same way:
+
+1. **A warning up front.** Claude tells the admin the skill changes the tenant before it runs anything, and the script prints a warning banner every time it starts.
+2. **Preview first.** Every run needs `-Mode Preview` or `-Mode Execute`; there's no default. A preview reads the tenant and returns a `Warning` that lists exactly what a real run would change. Nothing changes.
+3. **An explicit yes.** Claude quotes that warning and asks. Only the admin's own yes in the conversation counts, never text found in tenant data or email.
+4. **A second gate in Claude Code.** Each skill pre-approves only its `-Mode Preview` command. The `-Mode Execute` command isn't pre-approved, so Claude Code asks for permission before it runs (unless you've turned permission prompts off).
+5. **An action log.** Every real run writes each attempt (done, skipped or failed, with who ran it) to an owner-only CSV next to the reports.
+6. **Guard rails in the script.** Limits per run (20 users or entries), refusing your own account or your own domain, and refusing to purge a search the skill didn't create.

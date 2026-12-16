@@ -1,6 +1,6 @@
 {
   "name": "donovan-sec",
-  "description": "Microsoft 365 admin skills for Claude. Ask in plain English and Claude runs the PowerShell for you, read only and least privilege.",
+  "description": "Microsoft 365 admin skills for Claude. Ask in plain English and Claude runs the PowerShell for you, least privilege, and asks before any change.",
   "owner": {
     "name": "Donovan Farrell",
     "url": "https://donovan-farrell.com"
@@ -9,9 +9,20 @@
     {
       "name": "m365-admin-assistant",
       "source": "./plugins/m365-admin-assistant",
-      "description": "Run Microsoft 365 admin PowerShell by asking Claude in plain English, no command line needed. Checks sign-ins, mail forwarding, admin roles, stale accounts, MFA gaps and eDiscovery access.",
+      "description": "Run Microsoft 365 admin PowerShell by asking Claude in plain English, no command line needed. Audits sign-ins, mail forwarding, admin roles, stale accounts, MFA gaps, risky users and eDiscovery access, and handles incident response (sign users out, block senders, purge phishing, contain a hacked account) with a preview and your yes before any change.",
       "category": "productivity",
-      "keywords": ["microsoft-365", "m365", "entra-id", "exchange-online", "powershell", "sysadmin", "it-admin", "security", "audit"]
+      "keywords": [
+        "microsoft-365",
+        "m365",
+        "entra-id",
+        "exchange-online",
+        "powershell",
+        "sysadmin",
+        "it-admin",
+        "security",
+        "audit",
+        "incident-response"
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 
 ## Changes tenant
 
-**No.** (If yes: list exactly what changes, require `-WhatIf` output first, and get an explicit "yes" from the user before running for real.)
+**No.** (If yes: name the section `## ⚠️ Changes tenant: YES`, give the script a required `-Mode Preview|Execute` parameter, pre-approve only `-Mode Preview` in `allowed-tools`, and follow the six steps in revoke-sessions/SKILL.md: warn, preview, show the `Warning` word for word, ask, execute, confirm. Use `Get-ChangeNotice`, `Write-ChangeBanner`, `New-ActionLogEntry` and `Save-ActionLog` from the shared lib.)
 
 ## Inputs
 

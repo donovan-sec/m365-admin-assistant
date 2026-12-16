@@ -4,10 +4,10 @@
 
 <p align="center">
   <a href="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml"><img src="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-0.3.0-1D4ED8" alt="Version 0.3.0">
+  <img src="https://img.shields.io/badge/version-0.4.0-1D4ED8" alt="Version 0.4.0">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/PowerShell-7.4%2B-012456?logo=powershell&logoColor=white" alt="PowerShell 7.4+">
-  <img src="https://img.shields.io/badge/tenant_changes-none_(read_only)-16A34A" alt="Read only">
+  <img src="https://img.shields.io/badge/tenant_changes-only_after_you_say_yes-D97706" alt="Tenant changes only after you say yes">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B" alt="MIT license"></a>
 </p>
 
@@ -22,7 +22,9 @@
 
 A lot of Microsoft 365 admin work only really works in PowerShell. The portals cap sign in history at about 30 days, hide inbox rules, and show admin roles one at a time. So you end up digging through old scripts, looking up cmdlet parameters and pasting JSON into Excel.
 
-M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. It's built for busy admins who'd rather not drop to a shell, and for admins who were never comfortable there in the first place.
+M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. When something goes wrong, it can also act: sign a user out, block a phishing sender, pull the email out of every mailbox, lock down a hacked account. It always shows you what it's about to change and waits for your yes.
+
+It's built for small IT teams, often one to three people covering all of Microsoft 365, who'd rather not drop to a shell, and for admins who were never comfortable there in the first place.
 
 <table>
 <tr>
@@ -57,6 +59,8 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 
 ## What you can ask
 
+### Check your tenant (read only)
+
 | | Skill | Try asking | Minimum role |
 |---|---|---|---|
 | 🔑 | [`login-audit`](plugins/m365-admin-assistant/skills/login-audit/SKILL.md) | "Show me failed logins for jdoe@contoso.com over 180 days" | View-Only Audit Logs |
@@ -65,6 +69,18 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 | 💤 | [`stale-accounts`](plugins/m365-admin-assistant/skills/stale-accounts/SKILL.md) | "Which accounts haven't signed in for 90 days?" | Reports Reader |
 | 🛡️ | [`mfa-gaps`](plugins/m365-admin-assistant/skills/mfa-gaps/SKILL.md) | "Who has no MFA, and which admins rely on SMS?" | Reports Reader |
 | 🔍 | [`ediscovery-access`](plugins/m365-admin-assistant/skills/ediscovery-access/SKILL.md) | "Who can search or export everyone's email?" | Role Management (Purview) |
+| 🚩 | [`risky-users`](plugins/m365-admin-assistant/skills/risky-users/SKILL.md) | "Which accounts does Microsoft think are compromised?" | Security Reader |
+
+### Respond to an incident (changes your tenant, asks first)
+
+| | Skill | Try asking | Minimum role |
+|---|---|---|---|
+| 🚨 | [`compromised-account`](plugins/m365-admin-assistant/skills/compromised-account/SKILL.md) | "I think jdoe got hacked. What happened, and lock it down" | User Administrator |
+| 🚪 | [`revoke-sessions`](plugins/m365-admin-assistant/skills/revoke-sessions/SKILL.md) | "Sign jdoe out of everything" | Helpdesk Administrator |
+| ⛔ | [`block-sender`](plugins/m365-admin-assistant/skills/block-sender/SKILL.md) | "Block billing@evil.example for 30 days" | Security Operator |
+| 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" (Windows) | Search And Purge (Purview) |
+
+These four always run a preview first, tell you exactly what will change, and wait for your yes. Then they log every action to a private CSV.
 
 You can also call a skill directly, like `/m365-admin-assistant:login-audit jdoe@contoso.com 180`. Every role, Graph scope, license and Microsoft source is in [docs/permissions.md](docs/permissions.md), along with which skills have been verified against a live tenant.
 
@@ -96,12 +112,12 @@ When a skill needs to connect, you get Microsoft's normal sign in window and sig
 
 This is admin tooling, so it's built the way I'd want to see it in a security review.
 
-- ✅ **Read only.** None of today's skills change your tenant. Any future skill that does has to say so up front, show a dry run, and wait for your OK.
+- ✅ **Nothing changes without your yes.** Seven skills only read. The four incident response skills warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. [How it works](docs/permissions.md#skills-that-change-the-tenant).
 - ✅ **Least privilege.** Each skill asks for the smallest role that works. None needs Global Admin.
 - ✅ **No secrets.** Interactive sign in only. No passwords or tokens in the repo or the chat, and Gitleaks scans every push.
 - ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` with owner only permissions, never into the project you have open.
 - ✅ **Injection aware.** Tenant data like rule names and user agents is treated as untrusted input, not instructions.
-- ✅ **Tested.** PSScriptAnalyzer, 150+ Pester tests and `claude plugin validate` run in CI on every push.
+- ✅ **Tested.** PSScriptAnalyzer, 240+ Pester tests and `claude plugin validate` run in CI on every push.
 
 More in [SECURITY.md](SECURITY.md).
 
@@ -111,7 +127,7 @@ More in [SECURITY.md](SECURITY.md).
 
 1. Copy `templates/skill-template/` to `plugins/m365-admin-assistant/skills/<name>/`.
 2. Put the script in `scripts/`. Keep parsing logic in a `*.Helpers.ps1` file that dot sources `lib/M365Admin.Common.ps1`, so it can be unit tested offline and reuses the shared sign in, retry and report helpers.
-3. Add a row to the table above and to `docs/permissions.md`.
+3. Add a row to the table above and to `docs/permissions.md`. If it changes the tenant, follow [the change pattern](docs/permissions.md#skills-that-change-the-tenant) and copy one of the incident response skills.
 4. Add Pester tests under `tests/`.
 5. Run `claude plugin validate .` before pushing.
 

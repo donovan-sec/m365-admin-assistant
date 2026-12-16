@@ -3,6 +3,8 @@
   Shared helpers for every M365 Admin Assistant skill. Each skill's *.Helpers.ps1 dot-sources this file.
 
   Nothing here changes a tenant. The Connect-* functions only sign in or reuse an open session.
+  Skills that change the tenant use Get-ChangeNotice, Write-ChangeBanner and the action log
+  helpers below, so every one of them warns, previews and records changes the same way.
   Pure functions (no tenant calls) are unit tested in tests/Common.Tests.ps1.
 #>
 
@@ -404,12 +406,18 @@ function Connect-ExoSession {
     .SYNOPSIS
       Reuses or opens an Exchange Online (or, with -Compliance, a Security & Compliance) session.
       Interactive sign in only. Returns the signed in account and tenant id.
+    .DESCRIPTION
+      -SearchOnlySession opens a new Security & Compliance session with -EnableSearchOnlySession,
+      which the compliance search and purge cmdlets need (ExchangeOnlineManagement 3.9.0 or
+      later). An open session can't be checked for that, so it isn't reused.
     #>
     [CmdletBinding()]
     param(
         [string]$AdminUPN,
-        [switch]$Compliance
+        [switch]$Compliance,
+        [switch]$SearchOnlySession
     )
+    if ($SearchOnlySession) { $Compliance = [switch]$true }
     if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
         throw 'ExchangeOnlineManagement is not installed. Run: Install-Module ExchangeOnlineManagement -Scope CurrentUser'
     }
@@ -419,13 +427,20 @@ function Connect-ExoSession {
     $isWanted = { param($c) $c.State -eq 'Connected' -and ([bool]("$($c.ConnectionUri)" -match 'compliance') -eq [bool]$Compliance) }
 
     $existing = @(Get-ConnectionInformation -ErrorAction SilentlyContinue) | Where-Object { & $isWanted $_ } | Select-Object -First 1
-    if ($existing) {
+    if ($existing -and -not $SearchOnlySession) {
         Test-ConnectedAccount -Service $service -Connected $existing.UserPrincipalName -Requested $AdminUPN
         return [pscustomobject]@{ Account = [string]$existing.UserPrincipalName; TenantId = [string]$existing.TenantID }
     }
 
     $params = @{ ShowBanner = $false }
     if ($AdminUPN) { $params.UserPrincipalName = $AdminUPN }
+    if ($SearchOnlySession) {
+        $module = Get-Module ExchangeOnlineManagement
+        if ($module -and $module.Version -lt [version]'3.9.0') {
+            throw "Compliance search and purge need ExchangeOnlineManagement 3.9.0 or later (installed: $($module.Version)). Run: Update-Module ExchangeOnlineManagement"
+        }
+        $params.EnableSearchOnlySession = $true
+    }
     if ($Compliance) { Connect-IPPSSession @params 3>&1 6>&1 | Send-OutputToDiagnostic }
     else { Connect-ExchangeOnline @params 3>&1 6>&1 | Send-OutputToDiagnostic }
 
@@ -438,7 +453,8 @@ function Connect-ExoSession {
 function Connect-GraphSession {
     <#
     .SYNOPSIS
-      Reuses or opens a Microsoft Graph session with exactly the read scopes a skill needs.
+      Reuses or opens a Microsoft Graph session with exactly the scopes a skill needs. Skills
+      that change the tenant ask for their write scopes only when they run for real.
     .DESCRIPTION
       Uses only Microsoft.Graph.Authentication (Invoke-MgGraphRequest), so mismatched versions
       of the larger Graph SDK modules don't matter. The session is process scoped, so nothing is
@@ -472,7 +488,151 @@ function Connect-GraphSession {
     Test-ConnectedAccount -Service 'Microsoft Graph' -Connected $ctx.Account -Requested $AdminUPN
     $missing = @($Scopes | Where-Object { $ctx.Scopes -notcontains $_ })
     if ($missing) {
-        throw "Signed in, but Microsoft Graph didn't grant: $($missing -join ', '). An admin may need to consent to these read scopes for Microsoft Graph Command Line Tools."
+        throw "Signed in, but Microsoft Graph didn't grant: $($missing -join ', '). An admin may need to consent to these scopes for Microsoft Graph Command Line Tools."
     }
     return $ctx
+}
+
+
+function Get-ChangeNotice {
+    <#
+    .SYNOPSIS
+      The warning every tenant changing skill puts at the top of its JSON summary.
+    .DESCRIPTION
+      Preview mode changes nothing and says what a real run would do. Execute mode says that
+      changes were made. Claude shows this text to the admin word for word.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
+        [Parameter(Mandatory)][string[]]$Changes
+    )
+    $list = ($Changes | ForEach-Object { "- $_" }) -join "`n"
+    $text = if ($Mode -eq 'Preview') {
+        "THIS SKILL CHANGES YOUR TENANT. This was a preview, so nothing has been changed yet. Running it for real will:`n$list`nIt only runs for real after you say yes."
+    }
+    else {
+        "THIS SKILL CHANGED YOUR TENANT. It made these changes:`n$list`nEvery change is recorded in the action log."
+    }
+    [pscustomobject]@{
+        ChangesTenant = $true
+        Mode          = $Mode
+        Warning       = $text
+    }
+}
+
+function Write-ChangeBanner {
+    <#
+    .SYNOPSIS
+      Prints the change warning to stderr when a tenant changing skill starts, so a person
+      watching the terminal sees it too.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Skill,
+        [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode
+    )
+    $line = '=' * 72
+    $state = if ($Mode -eq 'Preview') { 'PREVIEW: nothing will be changed.' } else { 'EXECUTE: this run WILL change your tenant.' }
+    Write-Diagnostic $line
+    Write-Diagnostic "WARNING: $Skill changes your Microsoft 365 tenant."
+    Write-Diagnostic $state
+    Write-Diagnostic $line
+}
+
+function New-ActionLogEntry {
+    <#
+    .SYNOPSIS
+      One row of a tenant changing skill's action log: when, who, what, to whom, and how it went.
+    #>
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds an in-memory object only.')]
+    param(
+        [Parameter(Mandatory)][string]$Action,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Target,
+        [Parameter(Mandatory)][ValidateSet('Done', 'Failed', 'Skipped')][string]$Result,
+        [AllowNull()][AllowEmptyString()][string]$Actor,
+        [AllowNull()][AllowEmptyString()][string]$Detail,
+        [datetime]$Now = [datetime]::UtcNow
+    )
+    [pscustomobject]@{
+        TimeUtc = $Now.ToUniversalTime()
+        Actor   = $Actor
+        Action  = $Action
+        Target  = $Target
+        Result  = $Result
+        Detail  = $Detail
+    }
+}
+
+function Save-ActionLog {
+    <#
+    .SYNOPSIS
+      Writes a tenant changing run's action log to its own owner-only CSV and returns the path.
+      Returns $null when the run made no attempts, so a preview never leaves an empty log.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$Skill,
+        [AllowEmptyCollection()][AllowNull()][object[]]$Entries = @(),
+        [string]$OutputDirectory
+    )
+    $rows = @($Entries | Where-Object { $null -ne $_ })
+    if ($rows.Count -eq 0) { return $null }
+    $path = Initialize-ReportFile -Skill $Skill -Label 'actions' -OutputDirectory $OutputDirectory
+    Export-ReportCsv -Path $path -Records $rows
+    return $path
+}
+
+function ConvertTo-InputList {
+    <#
+    .SYNOPSIS
+      Splits values that arrive as one string (pwsh -File passes "a@x.com,b@x.com" as a single
+      argument) into a clean, de-duplicated list.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param([AllowNull()][AllowEmptyCollection()][string[]]$Value = @())
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $out = [System.Collections.Generic.List[string]]::new()
+    foreach ($v in @($Value)) {
+        foreach ($part in ("$v" -split '[,;\s]+')) {
+            $p = $part.Trim()
+            if ($p -and $seen.Add($p)) { $out.Add($p) }
+        }
+    }
+    return , $out.ToArray()
+}
+
+function Test-UserIdentifier {
+    <#
+    .SYNOPSIS
+      True for a user principal name or an object id, the only forms a skill puts in a Graph URL.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][AllowEmptyString()][string]$Value)
+    if ([string]::IsNullOrWhiteSpace($Value)) { return $false }
+    if ($Value -match '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$') { return $true }
+    return [bool]($Value -match "^[A-Za-z0-9._%+'#-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+}
+
+function Get-GraphUserUri {
+    <#
+    .SYNOPSIS
+      The Graph v1.0 URL for one user, escaped. Throws on anything that isn't a UPN or object id.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$Identity,
+        [string]$Path,
+        [string]$Query
+    )
+    if (-not (Test-UserIdentifier -Value $Identity)) { throw "Not a user principal name or object id: $Identity" }
+    $uri = 'https://graph.microsoft.com/v1.0/users/' + [uri]::EscapeDataString($Identity)
+    if ($Path) { $uri += '/' + $Path.TrimStart('/') }
+    if ($Query) { $uri += '?' + $Query.TrimStart('?') }
+    return $uri
 }

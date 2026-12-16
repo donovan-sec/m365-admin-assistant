@@ -287,3 +287,82 @@ Describe 'Test-SameTenant' {
         { Test-SameTenant -ExchangeTenantId 'tenant-a' -GraphTenantId 'tenant-b' } | Should -Throw '*different tenants*'
     }
 }
+
+Describe 'Get-ChangeNotice' {
+    It 'says a preview changed nothing and lists what a real run will do' {
+        $n = Get-ChangeNotice -Mode Preview -Changes 'Block x@evil.com', 'Block evil.com'
+        $n.ChangesTenant | Should -BeTrue
+        $n.Mode | Should -Be 'Preview'
+        $n.Warning | Should -Match '^THIS SKILL CHANGES YOUR TENANT'
+        $n.Warning | Should -Match 'nothing has been changed'
+        $n.Warning | Should -Match '- Block evil.com'
+    }
+
+    It 'says an execute run changed the tenant' {
+        $n = Get-ChangeNotice -Mode Execute -Changes 'Blocked x@evil.com'
+        $n.Warning | Should -Match '^THIS SKILL CHANGED YOUR TENANT'
+        $n.Warning | Should -Match 'action log'
+    }
+
+    It 'refuses an unknown mode' {
+        { Get-ChangeNotice -Mode Maybe -Changes 'x' } | Should -Throw
+    }
+}
+
+Describe 'New-ActionLogEntry and Save-ActionLog' {
+    It 'writes every entry to an owner-only CSV' {
+        $dir = Join-Path $TestDrive 'log'
+        $e = @(
+            (New-ActionLogEntry -Action 'Revoke' -Target 'a@contoso.com' -Result Done -Actor 'admin@contoso.com' -Now ([datetime]::new(2026, 12, 1, 14, 0, 0, [DateTimeKind]::Utc))),
+            (New-ActionLogEntry -Action 'Revoke' -Target '=cmd' -Result Failed -Detail 'boom')
+        )
+        $path = Save-ActionLog -Skill 'test' -Entries $e -OutputDirectory $dir
+        $path | Should -Match 'test_actions_'
+        $rows = @(Import-Csv -LiteralPath $path)
+        $rows.Count | Should -Be 2
+        $rows[0].TimeUtc | Should -Be '2026-12-01T14:00:00Z'
+        $rows[1].Target | Should -Be "'=cmd"
+    }
+
+    It 'writes nothing when there were no attempts' {
+        Save-ActionLog -Skill 'test' -Entries @() -OutputDirectory (Join-Path $TestDrive 'empty') | Should -BeNullOrEmpty
+    }
+
+    It 'only accepts Done, Failed or Skipped' {
+        { New-ActionLogEntry -Action 'x' -Target 'y' -Result 'Maybe' } | Should -Throw
+    }
+}
+
+Describe 'ConvertTo-InputList' {
+    It 'splits on commas, semicolons and spaces and drops duplicates' {
+        $l = ConvertTo-InputList -Value 'a@x.com, b@x.com;A@X.com', 'c@x.com'
+        $l | Should -Be @('a@x.com', 'b@x.com', 'c@x.com')
+    }
+
+    It 'returns an array for a single value' {
+        , (ConvertTo-InputList -Value 'a@x.com') | Should -BeOfType [string[]]
+    }
+}
+
+Describe 'Test-UserIdentifier and Get-GraphUserUri' {
+    It 'accepts UPNs, guest UPNs and object ids' -ForEach @(
+        @{ V = 'jane@contoso.com' }, @{ V = "o'brien@contoso.com" }, @{ V = 'g_ext.com#EXT#@contoso.onmicrosoft.com' }, @{ V = '0f1e2d3c-1111-2222-3333-444455556666' }
+    ) {
+        Test-UserIdentifier -Value $V | Should -BeTrue
+    }
+
+    It 'rejects anything that could change the URL' -ForEach @(
+        @{ V = '../me@contoso.com' }, @{ V = 'a@contoso.com/manager' }, @{ V = 'a@contoso.com?$x=1' }, @{ V = 'plainname' }, @{ V = '' }
+    ) {
+        Test-UserIdentifier -Value $V | Should -BeFalse
+    }
+
+    It 'escapes the identity in the URL' {
+        Get-GraphUserUri -Identity 'g_ext.com#EXT#@contoso.com' -Path 'revokeSignInSessions' |
+            Should -Be 'https://graph.microsoft.com/v1.0/users/g_ext.com%23EXT%23%40contoso.com/revokeSignInSessions'
+    }
+
+    It 'throws on a bad identity' {
+        { Get-GraphUserUri -Identity 'a/b' } | Should -Throw
+    }
+}
