@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   Read-only audit of every place mail forwarding can hide in Exchange Online.

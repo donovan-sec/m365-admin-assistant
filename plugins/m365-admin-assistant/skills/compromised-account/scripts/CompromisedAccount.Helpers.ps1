@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 # Pure functions for the compromised-account skill. No tenant calls here, so they can be unit tested offline.
 # Reuses the mail-forwarding skill's helpers (they dot-source the shared lib), so both skills judge
 # forwarding and inbox rules the same way.

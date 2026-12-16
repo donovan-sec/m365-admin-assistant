@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   Read-only report of who has no MFA method registered, who relies on phone or email only, and

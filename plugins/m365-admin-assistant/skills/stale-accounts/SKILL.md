@@ -21,7 +21,7 @@ Why PowerShell: the Entra admin center can add a last sign in column, but it sho
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+ and `Microsoft.Graph.Authentication`.
 - **Microsoft Entra ID P1 or P2** in the tenant: Graph only returns `signInActivity` with one.
 - **Reports Reader** is the least privileged role Microsoft documents for this data (Global Reader also works). Graph delegated scopes: `User.Read.All`, `AuditLog.Read.All`.
 - Sign in is interactive. If the browser sign in won't complete, tell the user to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.

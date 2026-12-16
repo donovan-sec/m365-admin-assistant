@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 # Pure functions for the stale-accounts skill. No tenant calls here, so they can be unit tested offline.
 . (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
 

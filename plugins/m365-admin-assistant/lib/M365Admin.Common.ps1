@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
   Shared helpers for every M365 Admin Assistant skill. Each skill's *.Helpers.ps1 dot-sources this file.
 

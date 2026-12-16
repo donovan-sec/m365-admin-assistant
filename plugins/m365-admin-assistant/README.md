@@ -35,7 +35,7 @@ On Claude Code older than 2.1.275, add the marketplace first with `/plugin marke
 
 ## Setup
 
-One time: install PowerShell 7.4 or later plus the `ExchangeOnlineManagement` and `Microsoft.Graph.Authentication` modules. Claude can walk you through it. Sign in is interactive with your own account, and no passwords or secrets are stored. Reports are saved to `~/.m365-admin-skills/reports/` with owner only permissions.
+One time: install PowerShell 7.6 or later plus the `ExchangeOnlineManagement` and `Microsoft.Graph.Authentication` modules. Claude can walk you through it. Sign in is interactive with your own account, and no passwords or secrets are stored. Reports are saved to `~/.m365-admin-skills/reports/` with owner only permissions.
 
 Roles, Graph scopes and licenses for each skill: https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md
 

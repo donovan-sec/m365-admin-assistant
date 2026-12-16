@@ -18,7 +18,7 @@ Why PowerShell: the Entra admin center sign-in view only reaches back about 30 d
 
 ## Prerequisites
 
-- PowerShell 7 and the `ExchangeOnlineManagement` module (3.x).
+- PowerShell 7.6+ and the `ExchangeOnlineManagement` module (3.x).
 - The operator needs the **View-Only Audit Logs** or **Audit Logs** role. Global Admin is not required.
 - If no Exchange Online session exists, the script opens an interactive sign-in. Never ask the user for a password, token or secret in chat.
 

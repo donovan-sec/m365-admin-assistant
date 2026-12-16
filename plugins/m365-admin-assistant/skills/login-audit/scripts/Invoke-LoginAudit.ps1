@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   Read-only sign-in audit for one Microsoft 365 user from the Unified Audit Log.

@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   CHANGES THE TENANT. Signs one or more users out of every app and device by revoking their

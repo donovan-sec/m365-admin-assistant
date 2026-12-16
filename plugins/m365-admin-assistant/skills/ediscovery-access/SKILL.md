@@ -21,7 +21,7 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 
 ## Prerequisites
 
-- PowerShell 7.4+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`.
 - **Platform:** Microsoft documents that Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux, but it has worked on macOS in practice. Try it; if the Purview sign in fails on a Mac, suggest running on Windows.
 - **This skill needs more than a reader role, so tell the user before running.** Microsoft documents that viewing Purview role groups needs the *Role Management* role (only in the *Organization Management* role group) or Global Administrator. Role Management can also change role groups. Recommend activating it just in time through PIM for this run and letting it expire. Without it, the script still runs and lists what it couldn't read in `Gaps`.
 - Graph (Global Reader is enough): `RoleManagement.Read.Directory`, `GroupMember.Read.All`.

@@ -34,7 +34,7 @@ Pass `-AdminUPN <admin@domain>` if the admin names the account they expect to us
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `ExchangeOnlineManagement`. Works on Windows, macOS and Linux.
+- PowerShell 7.6+ and `ExchangeOnlineManagement`. Works on Windows, macOS and Linux.
 - **Security Operator** role group assigned in the Exchange admin center (least privilege), or Security Administrator, or Organization Management.
 - Sign in is interactive. Never ask for a password, token or secret in chat.
 

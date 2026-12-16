@@ -21,7 +21,7 @@ None. Pass `-AdminUPN <admin@domain>` if the user names the account they expect 
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+ and `Microsoft.Graph.Authentication`.
 - **Global Reader** is enough. Graph delegated scopes: `RoleManagement.Read.Directory`, `User.Read.All`, `GroupMember.Read.All`. The first run may ask an admin to consent to these for Microsoft Graph Command Line Tools.
 - PIM eligible assignments need PIM in the tenant (Entra ID P2 or ID Governance). Without it, the summary says eligibility wasn't readable.
 - Sign in is interactive. If the browser sign in won't complete, tell the user to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.

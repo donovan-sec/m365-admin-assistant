@@ -24,7 +24,7 @@ Pass `-AdminUPN <admin@domain>` if the user names the account they expect to use
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+ and `Microsoft.Graph.Authentication`.
 - **Microsoft Entra ID P2.** Microsoft documents that the risky users API requires it. Without it, the script stops with a clear message.
 - **Security Reader** or Global Reader (also Security Operator or Security Administrator). Graph delegated scopes: `IdentityRiskyUser.Read.All` and `IdentityRiskEvent.Read.All`.
 - Sign in is interactive. If the browser sign in won't complete, tell the user to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.
