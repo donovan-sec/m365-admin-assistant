@@ -366,3 +366,23 @@ Describe 'Test-UserIdentifier and Get-GraphUserUri' {
         { Get-GraphUserUri -Identity 'a/b' } | Should -Throw
     }
 }
+
+Describe 'Get-ConfirmToken and Assert-ConfirmToken' {
+    It 'is stable for the same inputs and changes when any input changes' {
+        $a = Get-ConfirmToken -Skill 's' -Parts 'tenant-a', 'x@contoso.com'
+        $a | Should -Match '^[0-9a-f]{12}$'
+        Get-ConfirmToken -Skill 's' -Parts 'tenant-a', 'x@contoso.com' | Should -Be $a
+        Get-ConfirmToken -Skill 's' -Parts 'tenant-b', 'x@contoso.com' | Should -Not -Be $a
+        Get-ConfirmToken -Skill 's' -Parts 'tenant-a', 'y@contoso.com' | Should -Not -Be $a
+        Get-ConfirmToken -Skill 't' -Parts 'tenant-a', 'x@contoso.com' | Should -Not -Be $a
+    }
+
+    It 'accepts the matching code in any case' {
+        { Assert-ConfirmToken -Expected 'abc123def456' -Given ' ABC123DEF456 ' } | Should -Not -Throw
+    }
+
+    It 'refuses a missing or different code' {
+        { Assert-ConfirmToken -Expected 'abc123def456' -Given '' } | Should -Throw '*needs -ConfirmToken*'
+        { Assert-ConfirmToken -Expected 'abc123def456' -Given 'ffffffffffff' } | Should -Throw '*does not match*'
+    }
+}

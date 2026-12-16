@@ -57,7 +57,8 @@ function Get-PurgeQuery {
     }
     if (-not [string]::IsNullOrWhiteSpace($Subject)) {
         $s = $Subject.Trim()
-        if ($s -match '["\p{Cc}]') { throw '-Subject cannot contain double quotes or control characters.' }
+        if ($s -match '["*?\p{Cc}]') { throw '-Subject cannot contain double quotes, wildcards (* or ?) or control characters.' }
+        if (([regex]::Matches($s, '\w')).Count -lt 3) { throw '-Subject needs at least three letters or digits, so it matches one email, not everything.' }
         if ($s.Length -gt 200) { throw '-Subject is longer than 200 characters. Use a distinctive part of it.' }
         $parts.Add("(Subject:`"$s`")")
     }
@@ -138,27 +139,28 @@ function Test-SearchReadyToPurge {
 function Get-PurgeChangeList {
     <#
     .SYNOPSIS
-      The plain English list of changes for the warning.
+      The plain English list of changes for the warning. Holds counts only, never the query,
+      because the query can contain a subject line an attacker wrote.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param(
         [int]$Items,
         [AllowEmptyCollection()][object[]]$Mailboxes = @(),
-        [Parameter(Mandatory)][ValidateSet('SoftDelete', 'HardDelete')][string]$PurgeType,
-        [AllowNull()][AllowEmptyString()][string]$Query
+        [Parameter(Mandatory)][ValidateSet('SoftDelete', 'HardDelete')][string]$PurgeType
     )
     if ($Items -le 0) { return , @('Nothing. The search found no messages.') }
-    $mb = @($Mailboxes).Count
-    $over = @($Mailboxes | Where-Object OverPurgeLimit).Count
-    $upTo = [math]::Min($Items, [math]::Max($mb, 1) * $script:PurgeLimitPerMailbox)
+    $mb = @($Mailboxes)
+    $over = @($mb | Where-Object OverPurgeLimit).Count
+    $upTo = 0
+    foreach ($m in $mb) { $upTo += [math]::Min([int]$m.ItemCount, $script:PurgeLimitPerMailbox) }
     $lines = [System.Collections.Generic.List[string]]::new()
     if ($PurgeType -eq 'SoftDelete') {
-        $lines.Add("Delete up to $upTo of the $Items messages matching $Query from $mb mailboxes (soft delete: they move to Recoverable Items and can be restored until the retention period ends)")
+        $lines.Add("Delete up to $upTo of the $Items messages the search found, from $($mb.Count) mailboxes (soft delete: they move to Recoverable Items, where the users can still restore them until the retention period ends)")
     }
     else {
-        $lines.Add("PERMANENTLY delete up to $upTo of the $Items messages matching $Query from $mb mailboxes (hard delete: this can't be undone)")
+        $lines.Add("Hard delete up to $upTo of the $Items messages the search found, from $($mb.Count) mailboxes (users can't restore them; they're removed for good once the mailbox's deleted item retention period ends)")
     }
-    if ($over) { $lines.Add("$over mailboxes have more than $($script:PurgeLimitPerMailbox) matches. Microsoft removes $($script:PurgeLimitPerMailbox) per mailbox per run, so run it again for the rest") }
+    if ($over) { $lines.Add("$over mailboxes have more than $($script:PurgeLimitPerMailbox) matches. Microsoft removes $($script:PurgeLimitPerMailbox) per mailbox per purge. For the rest, run a new preview after this purge finishes") }
     return , $lines.ToArray()
 }

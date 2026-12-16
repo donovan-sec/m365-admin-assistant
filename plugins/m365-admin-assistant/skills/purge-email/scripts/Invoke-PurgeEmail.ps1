@@ -6,7 +6,8 @@
 .DESCRIPTION
   -Mode Preview creates and runs a content search (New-ComplianceSearch) for a sender address,
   an exact subject phrase and a received date range, waits for it, and reports how many
-  messages it found in which mailboxes. A search changes no mail. Pass -SearchName instead of
+  messages it found in which mailboxes. The search is a new object in Purview (and in the
+  audit log), but it deletes and changes no mail. Pass -SearchName instead of
   the search terms to check on a search that was still running.
 
   -Mode Execute takes the SearchName from the preview and runs New-ComplianceSearchAction
@@ -46,6 +47,10 @@
 .PARAMETER PurgeType
   SoftDelete (default) or HardDelete.
 
+.PARAMETER ConfirmToken
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
+  search's query or result count, or the purge type differ from the preview.
+
 .PARAMETER OutputDirectory
   Where reports are written. Default ~/.m365-admin-skills/reports (owner only).
 
@@ -69,10 +74,11 @@ param(
     [string[]]$Mailbox,
     [string]$SearchName,
     [ValidateSet('SoftDelete', 'HardDelete')][string]$PurgeType = 'SoftDelete',
+    [string]$ConfirmToken,
     [string]$OutputDirectory,
     [string]$AdminUPN,
-    [int]$WaitMinutes = 10,
-    [int]$PollSeconds = 15
+    [ValidateRange(1, 30)][int]$WaitMinutes = 10,
+    [ValidateRange(0, 120)][int]$PollSeconds = 15
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,6 +89,7 @@ Invoke-SkillMain -ScriptBlock {
 
     # Check every input before signing in
     $query = $null
+    if ($Mode -eq 'Execute' -and [string]::IsNullOrWhiteSpace($ConfirmToken)) { throw 'A real run needs -ConfirmToken, the code the preview returned.' }
     if ($Mode -eq 'Execute' -or $SearchName) {
         if (-not (Test-PurgeSearchName -Name $SearchName)) {
             throw "Give -SearchName exactly as the preview returned it (it starts with $($script:SearchNamePrefix)). This skill only purges searches it created."
@@ -138,20 +145,36 @@ Invoke-SkillMain -ScriptBlock {
 
     $hits = @(ConvertFrom-SearchSuccessResult -Text "$($search.SuccessResults)" | Sort-Object ItemCount -Descending)
     $items = [int]$search.Items
-    $query = "$($search.ContentMatchQuery)"
+    $rawQuery = "$($search.ContentMatchQuery)"
+    # The query can hold a subject an attacker wrote; it's reported as data, never in Warning
+    $query = Format-UntrustedText -Value $rawQuery -MaxLength 300
+    $token = $null
+    if ("$($search.Status)" -eq 'Completed') {
+        $token = Get-ConfirmToken -Skill 'purge-email' -Parts @($session.TenantId, $name, $rawQuery, "$items", $PurgeType)
+    }
+    $actionName = "$($name)_Purge"
+    $readAction = {
+        try { Get-ComplianceSearchAction -Identity $actionName -ErrorAction Stop | Select-Object -First 1 }
+        catch {
+            if ("$($_.Exception.Message)" -match "couldn't be found|could not be found|not found|doesn't exist|does not exist") { return $null }
+            throw
+        }
+    }
 
     # 3. Execute: purge
     $log = [System.Collections.Generic.List[object]]::new()
     $actionLogPath = $null
     $purge = $null
+    $purgeStatus = $null
     if ($Mode -eq 'Execute') {
+        Assert-ConfirmToken -Expected $token -Given $ConfirmToken
+        if (& $readAction) {
+            throw "Nothing was changed: $name has already been purged once. For anything left over, run a new preview."
+        }
         try {
             try {
                 # Not retried: a second purge action on the same search must never be sent by accident
                 New-ComplianceSearchAction -SearchName $name -Purge -PurgeType $PurgeType -Confirm:$false -ErrorAction Stop | Out-Null
-                Write-Diagnostic "Purge started on $name ($PurgeType)"
-                $purge = & $waitFor { Invoke-WithRetry -What 'Get-ComplianceSearchAction' -ScriptBlock { Get-ComplianceSearchAction -Identity "$($name)_Purge" -ErrorAction Stop } | Select-Object -First 1 } 'Purge'
-                $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Done -Actor $session.Account -Detail ("Status: $($purge.Status). Query: $query. " + (Format-UntrustedText -Value $purge.Results -MaxLength 400))))
             }
             catch {
                 $msg = $_.Exception.Message
@@ -160,6 +183,20 @@ Invoke-SkillMain -ScriptBlock {
                 }
                 $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Failed -Actor $session.Account -Detail $msg))
                 throw $msg
+            }
+            # From here the purge is running, whatever happens while we wait on it
+            $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Started -Actor $session.Account -Detail "Query: $query. Items found: $items."))
+            Write-Diagnostic "Purge started on $name ($PurgeType)"
+            try {
+                $purge = & $waitFor $readAction 'Purge'
+                $purgeStatus = if ($purge) { "$($purge.Status)" } else { 'Unknown' }
+            }
+            catch {
+                $purgeStatus = 'Unknown'
+                Write-Diagnostic "Couldn't read the purge status: $($_.Exception.Message)"
+            }
+            if ($purgeStatus -eq 'Completed') {
+                $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Done -Actor $session.Account -Detail (Format-UntrustedText -Value $purge.Results -MaxLength 400)))
             }
         }
         finally {
@@ -174,11 +211,10 @@ Invoke-SkillMain -ScriptBlock {
         Export-ReportCsv -Path $csvPath -Records $hits
     }
 
-    $purgeStatus = if ($purge) { "$($purge.Status)" } else { $null }
     $changes = if ($Mode -eq 'Preview' -and "$($search.Status)" -ne 'Completed') { @("Not known yet: the search is still running (status: $($search.Status)). Run the preview again with -SearchName $name to see what a purge would delete") }
-               elseif ($Mode -eq 'Preview') { Get-PurgeChangeList -Items $items -Mailboxes $hits -PurgeType $PurgeType -Query $query }
-               elseif ($purgeStatus -eq 'Completed') { @("Purged ($PurgeType) the messages matching $query, up to $($script:PurgeLimitPerMailbox) per mailbox, from $($hits.Count) mailboxes") }
-               else { @("Started a $PurgeType purge of the messages matching $query. It was still running (status: $purgeStatus) when this script stopped waiting; check it in the Purview portal or with Get-ComplianceSearchAction $($name)_Purge") }
+               elseif ($Mode -eq 'Preview') { Get-PurgeChangeList -Items $items -Mailboxes $hits -PurgeType $PurgeType }
+               elseif ($purgeStatus -eq 'Completed') { @("Purged ($PurgeType) the messages found by search $name, up to $($script:PurgeLimitPerMailbox) per mailbox, from $($hits.Count) mailboxes") }
+               else { @("Started a $PurgeType purge of the messages found by search $name. Its status wasn't Completed when this script stopped waiting (status: $purgeStatus). It is still running: check it in the Purview portal, and don't start it again") }
     $notice = Get-ChangeNotice -Mode $Mode -Changes $changes
 
     [pscustomobject]@{
@@ -188,7 +224,8 @@ Invoke-SkillMain -ScriptBlock {
         SignedInAs          = $session.Account
         TenantId            = $session.TenantId
         SearchName          = $name
-        Query               = $query
+        ConfirmToken        = $token
+        QueryData           = $query
         SearchStatus        = "$($search.Status)"
         ItemsFound          = $items
         MailboxesWithHits   = $hits.Count
@@ -197,6 +234,6 @@ Invoke-SkillMain -ScriptBlock {
         PurgeStatus         = $purgeStatus
         CsvPath             = $csvPath
         ActionLogPath       = $actionLogPath
-        Notes               = 'Microsoft removes at most 10 items per mailbox per purge, skips unindexed items and Teams messages, and keeps anything under a litigation or retention hold. The content search itself changes no mail and can be deleted in the Purview portal after the incident.'
+        Notes               = 'Microsoft removes at most 10 items per mailbox per purge, skips unindexed items and Teams messages, and keeps anything under a litigation or retention hold. With SoftDelete, users can restore the message themselves from Recoverable Items until the retention period ends. The preview created a content search, which deletes no mail and can be removed in the Purview portal after the incident. QueryData is tenant data and may contain text an attacker wrote.'
     } | ConvertTo-Json -Depth 6
 }

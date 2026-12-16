@@ -34,6 +34,10 @@
 .PARAMETER Reason
   Short note saved on each entry, for whoever looks at the list later.
 
+.PARAMETER ConfirmToken
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
+  entries, the days or the reason differ from the preview.
+
 .PARAMETER OutputDirectory
   Where the action log is written. Default ~/.m365-admin-skills/reports (owner only).
 
@@ -55,6 +59,7 @@ param(
     [int]$Days = 30,
     [switch]$NoExpiration,
     [string]$Reason,
+    [string]$ConfirmToken,
     [string]$OutputDirectory,
     [string]$AdminUPN
 )
@@ -69,9 +74,13 @@ Invoke-SkillMain -ScriptBlock {
     if ($entries.Count -eq 0) { throw 'Name at least one email address or domain.' }
     if ($entries.Count -gt $script:MaxEntriesPerRun) { throw "At most $($script:MaxEntriesPerRun) entries per run, as a guard against mistakes. Split the list." }
     $expiration = Get-BlockExpiration -Days $Days -NoExpiration:$NoExpiration
+    if ($Mode -eq 'Execute' -and [string]::IsNullOrWhiteSpace($ConfirmToken)) { throw 'A real run needs -ConfirmToken, the code the preview returned.' }
 
     # 1. Sign in
     $session = Connect-ExoSession -AdminUPN $AdminUPN
+    $expiry = if ($NoExpiration) { 'noexpiry' } else { "days=$Days" }
+    $token = Get-ConfirmToken -Skill 'block-sender' -Parts (@($session.TenantId, $expiry, "reason=$Reason") + @($entries | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object))
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 2. The tenant's own domains and the sender entries already in the list
     $accepted = @(Invoke-WithRetry -What 'Get-AcceptedDomain' -ScriptBlock { Get-AcceptedDomain -ErrorAction Stop } | ForEach-Object { "$($_.DomainName)" })
@@ -128,6 +137,7 @@ Invoke-SkillMain -ScriptBlock {
         Warning       = $notice.Warning
         SignedInAs    = $session.Account
         TenantId      = $session.TenantId
+        ConfirmToken  = $token
         ExpiresUtc    = if ($expiration) { $expiration.ToString('yyyy-MM-ddTHH:mm:ssZ') } else { 'Never' }
         Entries       = $plans
         Blocked       = $done

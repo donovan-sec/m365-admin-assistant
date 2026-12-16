@@ -284,7 +284,9 @@ function Get-HttpStatusCode {
 function Invoke-WithRetry {
     <#
     .SYNOPSIS
-      Runs a read call and retries throttling and transient failures (HTTP 401, 429, 503, 504).
+      Runs a call and retries throttling and transient failures (HTTP 401, 429, 503, 504).
+      Only wrap reads and idempotent writes (PATCH a property, revoke sessions). Never wrap a
+      write that would do something twice, such as creating an entry or starting a purge.
     .DESCRIPTION
       401 is retried because Exchange Online sometimes answers 401 right after sign in while
       the token settles. A 403 (missing permission) or any non-HTTP failure fails at once, so
@@ -550,7 +552,7 @@ function New-ActionLogEntry {
     param(
         [Parameter(Mandatory)][string]$Action,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Target,
-        [Parameter(Mandatory)][ValidateSet('Done', 'Failed', 'Skipped')][string]$Result,
+        [Parameter(Mandatory)][ValidateSet('Done', 'Started', 'Failed', 'Skipped')][string]$Result,
         [AllowNull()][AllowEmptyString()][string]$Actor,
         [AllowNull()][AllowEmptyString()][string]$Detail,
         [datetime]$Now = [datetime]::UtcNow
@@ -635,4 +637,41 @@ function Get-GraphUserUri {
     if ($Path) { $uri += '/' + $Path.TrimStart('/') }
     if ($Query) { $uri += '?' + $Query.TrimStart('?') }
     return $uri
+}
+
+function Get-ConfirmToken {
+    <#
+    .SYNOPSIS
+      A short code that ties a real run to the preview the admin saw: the same tenant, the same
+      targets and the same options. Execute recomputes it and refuses on any difference.
+    .DESCRIPTION
+      Not a secret. It's a fingerprint, so a real run can't quietly do more than the preview
+      warned about (a different tenant, a permanent delete instead of a soft one, a search
+      that someone widened after the preview).
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$Skill,
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Parts
+    )
+    $text = (@($Skill) + @($Parts | ForEach-Object { "$_" })) -join "`n"
+    $hash = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes($text))
+    return [System.Convert]::ToHexString($hash).Substring(0, 12).ToLowerInvariant()
+}
+
+function Assert-ConfirmToken {
+    <#
+    .SYNOPSIS
+      Throws unless the code passed to a real run matches the one recomputed for it now.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Expected,
+        [AllowNull()][AllowEmptyString()][string]$Given
+    )
+    if ([string]::IsNullOrWhiteSpace($Given)) { throw 'A real run needs -ConfirmToken, the code the preview returned.' }
+    if ($Given.Trim().ToLowerInvariant() -ne $Expected) {
+        throw 'Nothing was changed: -ConfirmToken does not match. The tenant, the targets, the options or the search changed since the preview. Run a new preview and show it to the admin.'
+    }
 }

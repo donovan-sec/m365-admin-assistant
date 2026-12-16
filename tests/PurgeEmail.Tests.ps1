@@ -17,6 +17,10 @@ Describe 'Get-PurgeQuery' {
         { Get-PurgeQuery -From $V -StartDate '2026-12-01' -EndDate '2026-12-16' -Today $script:Today } | Should -Throw '*one full sender address*'
     }
 
+    It 'refuses a subject that is a wildcard or too short' -ForEach @(@{ V = '*' }, @{ V = 'Invoice*' }, @{ V = 'a?' }, @{ V = '!!' }) {
+        { Get-PurgeQuery -Subject $V -StartDate '2026-12-01' -EndDate '2026-12-16' -Today $script:Today } | Should -Throw
+    }
+
     It 'refuses a subject that could break out of the quoted phrase' {
         { Get-PurgeQuery -Subject 'x" OR "y' -StartDate '2026-12-01' -EndDate '2026-12-16' -Today $script:Today } | Should -Throw '*double quotes*'
     }
@@ -27,7 +31,7 @@ Describe 'Get-PurgeQuery' {
         @{ S = '2026-12-01'; E = '2027-01-30'; M = '*future*' },
         @{ S = '2026-01-01'; E = '2026-12-16'; M = '*longer than 90 days*' }
     ) {
-        { Get-PurgeQuery -Subject 'x' -StartDate $S -EndDate $E -Today $script:Today } | Should -Throw $M
+        { Get-PurgeQuery -Subject 'Invoice overdue' -StartDate $S -EndDate $E -Today $script:Today } | Should -Throw $M
     }
 }
 
@@ -76,15 +80,19 @@ Describe 'Test-SearchReadyToPurge' {
 }
 
 Describe 'Get-PurgeChangeList' {
-    It 'says a soft delete is recoverable and caps the count at 10 per mailbox' {
-        $mb = @([pscustomobject]@{ OverPurgeLimit = $true }, [pscustomobject]@{ OverPurgeLimit = $false })
-        $lines = Get-PurgeChangeList -Items 27 -Mailboxes $mb -PurgeType SoftDelete -Query 'q'
-        $lines[0] | Should -Match 'up to 20 of the 27'
-        $lines[0] | Should -Match 'can be restored'
-        $lines[1] | Should -Match 'run it again'
+    It 'counts at most 10 per mailbox and says a soft delete can be restored' {
+        $mb = @([pscustomobject]@{ ItemCount = 50; OverPurgeLimit = $true }) + @(1..9 | ForEach-Object { [pscustomobject]@{ ItemCount = 1; OverPurgeLimit = $false } })
+        $lines = Get-PurgeChangeList -Items 59 -Mailboxes $mb -PurgeType SoftDelete
+        $lines[0] | Should -Match 'up to 19 of the 59'
+        $lines[0] | Should -Match 'users can still restore'
+        $lines[1] | Should -Match 'new preview'
     }
 
-    It 'says a hard delete is permanent' {
-        (Get-PurgeChangeList -Items 2 -Mailboxes @([pscustomobject]@{ OverPurgeLimit = $false }) -PurgeType HardDelete -Query 'q')[0] | Should -Match "PERMANENTLY.*can't be undone"
+    It 'says users cannot restore a hard delete' {
+        (Get-PurgeChangeList -Items 2 -Mailboxes @([pscustomobject]@{ ItemCount = 2; OverPurgeLimit = $false }) -PurgeType HardDelete)[0] | Should -Match "Hard delete.*can't restore"
+    }
+
+    It 'never puts the query in the warning text' {
+        (Get-PurgeChangeList -Items 2 -Mailboxes @([pscustomobject]@{ ItemCount = 2; OverPurgeLimit = $false }) -PurgeType SoftDelete) -join ' ' | Should -Not -Match 'Subject|From:'
     }
 }

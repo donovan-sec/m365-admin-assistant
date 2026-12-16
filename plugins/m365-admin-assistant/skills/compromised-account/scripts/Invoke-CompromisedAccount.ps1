@@ -31,6 +31,10 @@
 .PARAMETER SkipMailbox
   Don't connect to Exchange Online (no forwarding or inbox rule checks).
 
+.PARAMETER ConfirmToken
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant or the
+  user differs from the preview.
+
 .PARAMETER OutputDirectory
   Where the evidence CSV and action log go. Default ~/.m365-admin-skills/reports (owner only).
 
@@ -56,6 +60,7 @@ param(
     [Parameter(Mandatory)][string]$User,
     [ValidateRange(1, 30)][int]$Days = 7,
     [switch]$SkipMailbox,
+    [string]$ConfirmToken,
     [string]$OutputDirectory,
     [string]$AdminUPN,
     [switch]$UseDeviceCode
@@ -68,6 +73,7 @@ Invoke-SkillMain -ScriptBlock {
     Write-ChangeBanner -Skill 'compromised-account' -Mode $Mode
     $User = $User.Trim()
     if (-not (Test-UserIdentifier -Value $User)) { throw "Not a user principal name or object id: $User" }
+    if ($Mode -eq 'Execute' -and [string]::IsNullOrWhiteSpace($ConfirmToken)) { throw 'A real run needs -ConfirmToken, the code the preview returned.' }
     $since = [datetime]::UtcNow.AddDays(-$Days)
     $gaps = [System.Collections.Generic.List[string]]::new()
     $evidence = [System.Collections.Generic.List[object]]::new()
@@ -89,6 +95,9 @@ Invoke-SkillMain -ScriptBlock {
     }
     $plan = @(Get-CompromisePlan -User $u -SignedInAccount "$($ctx.Account)")
     $upn = "$($u.userPrincipalName)"
+    $token = Get-ConfirmToken -Skill 'compromised-account' -Parts @("$($ctx.TenantId)", "$($u.id)")
+    # Check before the evidence reads, so a mismatch fails fast
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 3. Recent sign ins (one page, newest first)
     $signInSummary = $null
@@ -201,6 +210,7 @@ Invoke-SkillMain -ScriptBlock {
         Warning        = $notice.Warning
         SignedInAs     = "$($ctx.Account)"
         TenantId       = "$($ctx.TenantId)"
+        ConfirmToken   = $token
         User           = [pscustomobject]@{
             UserPrincipalName  = $upn
             UserType           = "$($u.userType)"

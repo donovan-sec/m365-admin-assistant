@@ -22,6 +22,10 @@
 .PARAMETER User
   One or more user principal names or object ids, comma separated. At most 20 per run.
 
+.PARAMETER ConfirmToken
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant or the
+  user list differs from the preview.
+
 .PARAMETER OutputDirectory
   Where the action log is written. Default ~/.m365-admin-skills/reports (owner only).
 
@@ -43,6 +47,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [Parameter(Mandatory)][string[]]$User,
+    [string]$ConfirmToken,
     [string]$OutputDirectory,
     [string]$AdminUPN,
     [switch]$UseDeviceCode
@@ -59,11 +64,14 @@ Invoke-SkillMain -ScriptBlock {
     if ($requested.Count -gt $script:MaxUsersPerRun) { throw "At most $($script:MaxUsersPerRun) users per run, as a guard against mistakes. Split the list." }
     $bad = @($requested | Where-Object { -not (Test-UserIdentifier -Value $_) })
     if ($bad) { throw "Not a user principal name or object id: $($bad -join ', ')" }
+    if ($Mode -eq 'Execute' -and [string]::IsNullOrWhiteSpace($ConfirmToken)) { throw 'A real run needs -ConfirmToken, the code the preview returned.' }
 
     # 1. Sign in. Write scope only when running for real
     $scopes = @('User.Read.All')
     if ($Mode -eq 'Execute') { $scopes += 'User.RevokeSessions.All' }
     $ctx = Connect-GraphSession -Scopes $scopes -AdminUPN $AdminUPN -UseDeviceCode:$UseDeviceCode
+    $token = Get-ConfirmToken -Skill 'revoke-sessions' -Parts (@("$($ctx.TenantId)") + @($requested | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object))
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 2. Look up every user and decide what to do
     $plans = foreach ($r in $requested) {
@@ -122,6 +130,7 @@ Invoke-SkillMain -ScriptBlock {
         Warning       = $notice.Warning
         SignedInAs    = "$($ctx.Account)"
         TenantId      = "$($ctx.TenantId)"
+        ConfirmToken  = $token
         Users         = @($plans | Select-Object Requested, UserPrincipalName, UserType, AccountEnabled, Plan, Note)
         Revoked       = $done
         Failed        = $failed

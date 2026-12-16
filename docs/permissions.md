@@ -95,8 +95,9 @@ This is the one skill that can't run on a reader role. Microsoft documents that 
 `revoke-sessions`, `block-sender`, `purge-email` and `compromised-account` change the tenant. All four work the same way:
 
 1. **A warning up front.** Claude tells the admin the skill changes the tenant before it runs anything, and the script prints a warning banner every time it starts.
-2. **Preview first.** Every run needs `-Mode Preview` or `-Mode Execute`; there's no default. A preview reads the tenant and returns a `Warning` that lists exactly what a real run would change. Nothing changes.
+2. **Preview first.** Every run needs `-Mode Preview` or `-Mode Execute`; there's no default. A preview reads the tenant and returns a `Warning` that lists exactly what a real run would change. Nothing changes, except that the `purge-email` preview creates a content search in Purview (it deletes no mail).
 3. **An explicit yes.** Claude quotes that warning and asks. Only the admin's own yes in the conversation counts, never text found in tenant data or email.
-4. **A second gate in Claude Code.** Each skill pre-approves only its `-Mode Preview` command. The `-Mode Execute` command isn't pre-approved, so Claude Code asks for permission before it runs (unless you've turned permission prompts off).
-5. **An action log.** Every real run writes each attempt (done, skipped or failed, with who ran it) to an owner-only CSV next to the reports.
-6. **Guard rails in the script.** Limits per run (20 users or entries), refusing your own account or your own domain, and refusing to purge a search the skill didn't create.
+4. **The real run matches the preview.** A preview returns a `ConfirmToken`, a fingerprint of the tenant, the targets and the options (for `purge-email`, also the search's query and result count). The real run needs it and refuses if anything differs, so it can't hit another tenant, use different options, or purge a search that changed after the preview.
+5. **A second gate in Claude Code.** Each skill pre-approves only its `-Mode Preview` command. The `-Mode Execute` command isn't pre-approved, so Claude Code asks for permission before it runs (unless you've turned permission prompts off).
+6. **An action log.** Every real run writes each attempt (done, started, skipped or failed, with who ran it) to an owner-only CSV next to the reports.
+7. **Guard rails in the script.** Limits per run (20 users or entries), refusing your own account or your own domain, and refusing to purge a search the skill didn't create or to purge the same search twice.
