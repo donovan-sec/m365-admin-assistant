@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:640px;font-family:Inter,sans-serif;overflow:hidden}
+.b{position:relative;width:1280px;height:640px;padding:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+ background:radial-gradient(ellipse at 85% 5%,rgba(56,189,248,.30),transparent 55%),radial-gradient(ellipse at 10% 100%,rgba(29,78,216,.45),transparent 55%),linear-gradient(135deg,#071229 0%,#0B1F52 55%,#163FA8 100%)}
+.b:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:40px 40px}
+.b>*{position:relative}
+.logo{width:120px;height:120px;filter:drop-shadow(0 12px 28px rgba(0,0,0,.4))}
+h1{color:#fff;font:800 76px/1 'Inter Display',Inter;letter-spacing:-2px;margin-top:30px}
+p{color:#C7D7FE;font:500 30px/1.35 Inter;margin-top:18px}
+.pills{display:flex;gap:12px;margin-top:30px}
+.pill{font:600 19px Inter;color:#E0F2FE;background:rgba(125,211,252,.12);border:1px solid rgba(125,211,252,.38);padding:9px 18px;border-radius:999px}
+</style></head><body><div class="b">
+ <img class="logo" src="icon.svg">
+ <h1>M365 Admin Assistant</h1>
+ <p>Ask Claude in plain English. It runs the PowerShell for you.</p>
+ <div class="pills"><span class="pill">No command line</span><span class="pill">Read only</span><span class="pill">Least privilege</span></div>
+</div></body></html>
