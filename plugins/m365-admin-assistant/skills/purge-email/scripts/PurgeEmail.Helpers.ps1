@@ -155,6 +155,12 @@ function Get-PurgeChangeList {
     $upTo = 0
     foreach ($m in $mb) { $upTo += [math]::Min([int]$m.ItemCount, $script:PurgeLimitPerMailbox) }
     $lines = [System.Collections.Generic.List[string]]::new()
+    if ($mb.Count -eq 0) {
+        # No per mailbox breakdown: never understate, say the whole count could go
+        $kind = if ($PurgeType -eq 'SoftDelete') { 'Delete' } else { 'Hard delete' }
+        $lines.Add("$kind up to $Items messages the search found ($PurgeType). The per mailbox breakdown wasn't available, so how many mailboxes are affected is unknown")
+        return , $lines.ToArray()
+    }
     if ($PurgeType -eq 'SoftDelete') {
         $lines.Add("Delete up to $upTo of the $Items messages the search found, from $($mb.Count) mailboxes (soft delete: they move to Recoverable Items, where the users can still restore them until the retention period ends)")
     }

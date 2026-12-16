@@ -92,6 +92,10 @@ Describe 'Get-PurgeChangeList' {
         (Get-PurgeChangeList -Items 2 -Mailboxes @([pscustomobject]@{ ItemCount = 2; OverPurgeLimit = $false }) -PurgeType HardDelete)[0] | Should -Match "Hard delete.*can't restore"
     }
 
+    It 'never understates when the per mailbox breakdown is missing' {
+        (Get-PurgeChangeList -Items 27 -Mailboxes @() -PurgeType SoftDelete)[0] | Should -Match 'up to 27 messages.*unknown'
+    }
+
     It 'never puts the query in the warning text' {
         (Get-PurgeChangeList -Items 2 -Mailboxes @([pscustomobject]@{ ItemCount = 2; OverPurgeLimit = $false }) -PurgeType SoftDelete) -join ' ' | Should -Not -Match 'Subject|From:'
     }

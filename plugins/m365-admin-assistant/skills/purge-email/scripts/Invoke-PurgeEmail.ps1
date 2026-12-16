@@ -150,7 +150,7 @@ Invoke-SkillMain -ScriptBlock {
     $query = Format-UntrustedText -Value $rawQuery -MaxLength 300
     $token = $null
     if ("$($search.Status)" -eq 'Completed') {
-        $token = Get-ConfirmToken -Skill 'purge-email' -Parts @($session.TenantId, $name, $rawQuery, "$items", $PurgeType)
+        $token = Get-ConfirmToken -Skill 'purge-email' -Parts @($session.TenantId, $name, $rawQuery, "$items", $PurgeType, "$($search.JobEndTime)")
     }
     $actionName = "$($name)_Purge"
     $readAction = {
