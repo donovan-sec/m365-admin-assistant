@@ -1,5 +1,6 @@
-#Requires -Version 7.0
+#Requires -Version 7.4
 # Pure functions for the login-audit skill. No tenant calls here, so they can be unit tested offline.
+. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
 
 $script:EntraErrorCodes = @{
     0     = 'Success'
@@ -26,26 +27,6 @@ function Get-ExtendedPropertyValue {
     $match = $Properties | Where-Object { $_.Name -eq $Name } | Select-Object -First 1
     if ($match) { return [string]$match.Value }
     return $null
-}
-
-function ConvertTo-UtcDateTime {
-    <#
-    .SYNOPSIS
-      Audit CreationTime is UTC but has no 'Z'. Treat unmarked values as UTC, never local time.
-    #>
-    [CmdletBinding()]
-    [OutputType([datetime])]
-    param([Parameter(Mandatory)][object]$Value)
-
-    if ($Value -is [datetime]) {
-        switch ($Value.Kind) {
-            'Utc'   { return $Value }
-            'Local' { return $Value.ToUniversalTime() }
-            default { return [datetime]::SpecifyKind($Value, [DateTimeKind]::Utc) }
-        }
-    }
-    $styles = [System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal
-    return [datetime]::Parse([string]$Value, [System.Globalization.CultureInfo]::InvariantCulture, $styles)
 }
 
 function ConvertFrom-LoginAuditRecord {
@@ -77,65 +58,6 @@ function ConvertFrom-LoginAuditRecord {
             ApplicationId       = $d.ApplicationId
             LegacyAuthIndicator = [bool]($userAgent -match 'BAV2ROPC')
         }
-    }
-}
-
-function ConvertTo-CsvSafeRecord {
-    <#
-    .SYNOPSIS
-      Neutralizes spreadsheet formulas in string fields before a record is written to CSV.
-    .DESCRIPTION
-      Tenant data such as user agents is attacker controlled. A value starting with
-      = + - @ tab or carriage return would run as a formula when the CSV is opened in
-      Excel, so it gets a leading apostrophe.
-
-      DateTime values are written as ISO 8601 UTC (2026-12-01T14:00:00Z). The default
-      Export-Csv format has no zone marker, so a spreadsheet would read it as local time.
-      Other non-string values pass through unchanged.
-    #>
-    [CmdletBinding()]
-    param([Parameter(Mandatory, ValueFromPipeline)][object]$InputObject)
-    process {
-        $safe = [ordered]@{}
-        foreach ($p in $InputObject.PSObject.Properties) {
-            $v = $p.Value
-            if ($v -is [datetime]) {
-                $v = (ConvertTo-UtcDateTime -Value $v).ToString('yyyy-MM-ddTHH:mm:ssZ', [System.Globalization.CultureInfo]::InvariantCulture)
-            }
-            elseif ($v -is [string] -and $v -match '^[=+\-@\t\r]') { $v = "'" + $v }
-            $safe[$p.Name] = $v
-        }
-        [pscustomobject]$safe
-    }
-}
-
-function Get-AuditRetrievalStatus {
-    <#
-    .SYNOPSIS
-      Says whether paging through Search-UnifiedAuditLog returned every record it promised.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][int]$Retrieved,
-        [Parameter(Mandatory)][int]$Expected,
-        [int]$Limit = 50000
-    )
-    $warning = $null
-    if ($Retrieved -ge $Limit) {
-        $warning = "Hit the $Limit record limit. Narrow -Days for a complete picture."
-    }
-    elseif ($Retrieved -gt 0 -and $Expected -le 0) {
-        $warning = 'The audit service returned records without a total count, which signals a server side error. Results may be incomplete; re-run the audit.'
-    }
-    elseif ($Retrieved -lt $Expected) {
-        $warning = "Retrieved $Retrieved of $Expected records before the audit service stopped returning pages. Results are incomplete; re-run the audit."
-    }
-
-    [pscustomobject]@{
-        Complete         = ($null -eq $warning)
-        ExpectedRecords  = $Expected
-        RetrievedRecords = $Retrieved
-        Warning          = $warning
     }
 }
 

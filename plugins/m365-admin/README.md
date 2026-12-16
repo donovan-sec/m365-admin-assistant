@@ -5,6 +5,11 @@ Chat-driven Microsoft 365 tenant audits for Claude. Each skill wraps a tested Po
 ## Skills
 
 - `login-audit`: sign-in history for one user over up to 180 days from the Unified Audit Log, with failures by error code, top IPs, lockouts, Conditional Access blocks and legacy auth. Read-only. Needs the View-Only Audit Logs role.
+- `mail-forwarding`: mailbox forwarding, forwarding inbox rules (including hidden ones) and the org controls on external forwarding. Read-only.
+- `privileged-roles`: every Entra admin role holder, active and PIM eligible, groups expanded, checked against Microsoft's guidance. Read-only.
+- `stale-accounts`: enabled members and guests with no successful sign in for N days. Read-only.
+- `mfa-gaps`: users without MFA, phone only MFA, and admins without a phishing-resistant method. Read-only.
+- `ediscovery-access`: who can search, export or purge other people's content with Purview eDiscovery. Read-only, but needs the Role Management role; see the permissions doc.
 
 ## Install
 
@@ -15,6 +20,6 @@ Chat-driven Microsoft 365 tenant audits for Claude. Each skill wraps a tested Po
 
 ## Setup
 
-Install PowerShell 7 and `ExchangeOnlineManagement` 3.x. Sign-in is interactive; no secrets are stored.
+Install PowerShell 7.4+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`. Sign-in is interactive; no secrets are stored. Roles, scopes and licenses per skill: https://github.com/donovan-sec/m365-admin-skills/blob/main/docs/permissions.md
 
 Full docs and security model: https://github.com/donovan-sec/m365-admin-skills
