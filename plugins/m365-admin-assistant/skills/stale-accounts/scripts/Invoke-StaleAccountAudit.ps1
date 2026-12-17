@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   Read-only report of enabled Entra ID accounts, members and guests, with no successful sign in

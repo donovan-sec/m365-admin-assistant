@@ -6,7 +6,7 @@
   <a href="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml"><img src="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/version-0.4.0-1D4ED8" alt="Version 0.4.0">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/PowerShell-7.4%2B-012456?logo=powershell&logoColor=white" alt="PowerShell 7.4+">
+  <img src="https://img.shields.io/badge/PowerShell-7.6%2B-012456?logo=powershell&logoColor=white" alt="PowerShell 7.6+">
   <img src="https://img.shields.io/badge/tenant_changes-only_after_you_say_yes-D97706" alt="Tenant changes only after you say yes">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-64748B" alt="MIT license"></a>
 </p>
@@ -95,7 +95,7 @@ You can also call a skill directly, like `/m365-admin-assistant:login-audit jdoe
 
 **2. One time setup on your machine**
 
-Install [PowerShell 7.4 or later](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), then the two Microsoft modules the skills use:
+Install [PowerShell 7.6 or later](https://learn.microsoft.com/powershell/scripting/install/installing-powershell), then the two Microsoft modules the skills use:
 
 ```powershell
 Install-Module ExchangeOnlineManagement -Scope CurrentUser

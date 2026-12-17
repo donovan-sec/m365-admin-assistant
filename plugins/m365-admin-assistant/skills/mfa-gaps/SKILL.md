@@ -21,7 +21,7 @@ None. Pass `-AdminUPN <admin@domain>` if the user names the account they expect 
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+ and `Microsoft.Graph.Authentication`.
 - **Microsoft Entra ID P1 or P2** in the tenant.
 - **Reports Reader**, Security Reader or Global Reader (Microsoft's documented least privileged roles for this report). Graph delegated scope: `AuditLog.Read.All`.
 - Sign in is interactive. If the browser sign in won't complete, tell the user to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.

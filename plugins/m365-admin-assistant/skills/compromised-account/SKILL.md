@@ -34,7 +34,7 @@ Pass `-AdminUPN <admin@domain>` if the admin names the account they expect to us
 
 ## Prerequisites
 
-- PowerShell 7.4+, `Microsoft.Graph.Authentication` and `ExchangeOnlineManagement`.
+- PowerShell 7.6+, `Microsoft.Graph.Authentication` and `ExchangeOnlineManagement`.
 - **Microsoft Entra ID P1 or P2** for sign in logs. Without it the rest still runs and `Gaps` says what was skipped.
 - Roles: **User Administrator** or Authentication Administrator to disable and sign out a user with no admin role; **Privileged Authentication Administrator** for most admin accounts. Reading MFA methods needs Global Reader or an authentication admin role. Inbox rules need an Exchange role that can run `Get-InboxRule` (Global Reader can't).
 - Graph delegated scopes: `User.Read.All`, `UserAuthenticationMethod.Read.All` and `AuditLog.Read.All` for the preview, plus `User.EnableDisableAccount.All` and `User.RevokeSessions.All` for the real run.

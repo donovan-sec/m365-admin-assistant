@@ -32,7 +32,7 @@ Pass `-AdminUPN <admin@domain>` if the admin names the account they expect to us
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `Microsoft.Graph.Authentication`.
+- PowerShell 7.6+ and `Microsoft.Graph.Authentication`.
 - **Helpdesk Administrator**, User Administrator, Authentication Administrator or Privileged Authentication Administrator. Signing out another admin needs a role at least as high as theirs. Graph delegated scopes: `User.Read.All` for the preview, plus `User.RevokeSessions.All` for the real run.
 - Sign in is interactive. If the browser sign in won't complete, tell the admin to run the command themselves in a terminal with `-UseDeviceCode`. Never ask for a password, token or secret in chat.
 

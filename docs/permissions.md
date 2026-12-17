@@ -18,9 +18,11 @@ Every skill documents the smallest role or scope it needs, checked against Micro
 
 ## Supported platforms
 
+This repository requires PowerShell 7.6 LTS or later.
+
 From Microsoft's [Exchange Online PowerShell module](https://learn.microsoft.com/powershell/exchange/exchange-online-powershell-v2) page:
 
-- `ExchangeOnlineManagement` 3.5 to 3.9 need PowerShell 7.4 or later; 3.10 and later need PowerShell 7.6 or later.
+- `ExchangeOnlineManagement` 3.5 to 3.9 need PowerShell 7.4 or later; 3.10 and later need PowerShell 7.6 or later. Both ranges run on 7.6.
 - Security & Compliance PowerShell (`Connect-IPPSSession`) isn't available in PowerShell 7 on macOS or Linux, per that page. That affects `ediscovery-access` and `purge-email`. In practice it has worked on macOS (compliance search and purge ran there many times in 2025), so treat Windows as the supported platform and macOS as works but unsupported. Not yet confirmed with the 3.9.0+ search only session these skills now use.
 - Exchange Online and Microsoft Graph skills run on Windows, macOS and Linux.
 

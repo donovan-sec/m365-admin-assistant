@@ -22,7 +22,7 @@ Why PowerShell: forwarding hides in three places (mailbox settings, inbox rules,
 
 ## Prerequisites
 
-- PowerShell 7.4+ and `ExchangeOnlineManagement` 3.x.
+- PowerShell 7.6+ and `ExchangeOnlineManagement` 3.x.
 - **Global Reader** covers mailbox forwarding and org controls. **Inbox rules need more**: Microsoft documents that `Get-InboxRule` doesn't work for Global Reader or View-Only Organization Management. See `docs/permissions.md` for a least-privilege role that adds only `Get-InboxRule`. If the user only has Global Reader, say so before running and offer `-SkipInboxRules`.
 - Sign in is interactive. Never ask the user for a password, token or secret in chat.
 

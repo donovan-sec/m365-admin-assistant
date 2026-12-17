@@ -37,7 +37,7 @@ Pass `-AdminUPN <admin@domain>` if the admin names the account they expect to us
 
 ## Prerequisites
 
-- PowerShell 7.4+. Microsoft's docs say Security & Compliance PowerShell isn't available in PowerShell 7 on macOS or Linux, but it has worked on macOS in practice, so the script tries on any platform. If sign in fails on a Mac, the error says so; then suggest Windows, or the Microsoft Defender or Purview portal.
+- PowerShell 7.6+. Microsoft's docs say Security & Compliance PowerShell isn't available in PowerShell 7 on macOS or Linux, but it has worked on macOS in practice, so the script tries on any platform. If sign in fails on a Mac, the error says so; then suggest Windows, or the Microsoft Defender or Purview portal.
 - `ExchangeOnlineManagement` **3.9.0 or later** (the search cmdlets need a search only session).
 - Purview roles: **Compliance Search** (or eDiscovery Manager) to search, plus **Search And Purge** to delete. Organization Management and Data Investigator in the Purview portal have both. Exchange Online's Organization Management role group is a different group and isn't enough.
 - If the tenant has Microsoft Defender for Office 365 Plan 2, Microsoft recommends its Defender remediation process ("Remediate malicious email delivered in Office 365") over content search purges. Mention it.

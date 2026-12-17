@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
   CHANGES THE TENANT. Blocks email addresses or domains in the Tenant Allow/Block List.
