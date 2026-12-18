@@ -29,7 +29,8 @@
   Optional admin account for the interactive Exchange Online sign in.
 
 .NOTES
-  Roles: see https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md Get-InboxRule does not work for Global Reader or
+  Roles: https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md
+  Get-InboxRule does not work for Global Reader or
   View-Only Organization Management, so the inbox rule pass needs a role that includes it.
   Module: ExchangeOnlineManagement 3.x
 #>

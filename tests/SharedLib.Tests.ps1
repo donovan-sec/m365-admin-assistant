@@ -33,13 +33,18 @@ Describe 'Self contained skills' {
         if ($isolatedRoot) { Remove-Item -LiteralPath $isolatedRoot -Recurse -Force }
     }
 
+    It 'shared-files.psd1 names only real skills and no skill has orphan copies' {
+        $out = pwsh -NoProfile -NonInteractive -File (Join-Path $PSScriptRoot '..' 'tools' 'Sync-SharedLib.ps1') -Check
+        $LASTEXITCODE | Should -Be 0 -Because ($out -join "`n")
+    }
+
     It '<Name> has a scripts folder if SKILL.md runs one' -ForEach $skills {
         $mentionsScripts = Select-String -LiteralPath (Join-Path $Dir 'SKILL.md') -Pattern '/scripts/' -SimpleMatch -Quiet
         if ($mentionsScripts) { $HasScripts | Should -BeTrue }
     }
 
     It '<Name> carries an identical copy of <File>' -ForEach $copies {
-        $Target | Should -Exist
+        Test-Path -LiteralPath $Target | Should -BeTrue -Because "$Target should exist"
         (Get-FileHash -LiteralPath $Target).Hash | Should -Be (Get-FileHash -LiteralPath $Source).Hash -Because 'run tools/Sync-SharedLib.ps1 after editing the source'
     }
 
