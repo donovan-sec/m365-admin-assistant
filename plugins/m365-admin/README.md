@@ -14,12 +14,12 @@ Chat-driven Microsoft 365 tenant audits for Claude. Each skill wraps a tested Po
 ## Install
 
 ```
-/plugin marketplace add donovan-sec/m365-admin-skills
+/plugin marketplace add donovan-sec/m365-admin-assistant
 /plugin install m365-admin@donovan-sec
 ```
 
 ## Setup
 
-Install PowerShell 7.4+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`. Sign-in is interactive; no secrets are stored. Roles, scopes and licenses per skill: https://github.com/donovan-sec/m365-admin-skills/blob/main/docs/permissions.md
+Install PowerShell 7.4+, `ExchangeOnlineManagement` 3.x and `Microsoft.Graph.Authentication`. Sign-in is interactive; no secrets are stored. Roles, scopes and licenses per skill: https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md
 
-Full docs and security model: https://github.com/donovan-sec/m365-admin-skills
+Full docs and security model: https://github.com/donovan-sec/m365-admin-assistant

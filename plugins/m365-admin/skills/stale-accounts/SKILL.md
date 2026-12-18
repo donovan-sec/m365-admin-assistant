@@ -28,8 +28,10 @@ Why PowerShell: the Entra admin center can add a last sign in column, but it sho
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-StaleAccountAudit.ps1" -Days <days> [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-StaleAccountAudit.ps1" -Days <days> [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every account, enabled and disabled, is in the CSV at `CsvPath`.

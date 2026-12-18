@@ -24,8 +24,10 @@ Why PowerShell: the Entra admin center sign-in view only reaches back about 30 d
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-LoginAudit.ps1" -UserPrincipalName <upn> -Days <days>
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-LoginAudit.ps1" -UserPrincipalName <upn> -Days <days>
 ```
 
 Add `-AdminUPN <admin@domain>` if the user tells you which admin account to sign in with.

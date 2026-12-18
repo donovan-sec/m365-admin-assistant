@@ -26,13 +26,15 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-YourSkill.ps1" -Param <value>
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-YourSkill.ps1" -Param <value>
 ```
 
 The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only, never the current directory). Progress goes to stderr.
 
-Build the script on `lib/M365Admin.Common.ps1` (dot-source it from your `*.Helpers.ps1`):
+Build the script on `M365Admin.Common.ps1`, the shared helpers copied into this skill's `scripts/` folder by `tools/Sync-SharedLib.ps1`. Dot-source it from your `*.Helpers.ps1` with `. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')`:
 
 - `Connect-ExoSession` / `Connect-GraphSession` for sign in, with only the read scopes the skill needs.
 - `Invoke-WithRetry` and `Invoke-GraphPagedRequest` for tenant calls, so throttling is retried and a partial read throws.

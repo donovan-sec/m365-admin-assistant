@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Source for plugins/m365-admin/.claude-plugin/icon.png. Render: render with resvg (@resvg/resvg-js) at 1024 px; ImageMagick drops the gradients -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070B1F"/>
+      <stop offset="1" stop-color="#1A2370"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.47" r="0.5">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.85"/>
+      <stop offset="0.6" stop-color="#3B5BFF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#2563EB" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5EEBFF"/>
+      <stop offset="0.55" stop-color="#22A6F2"/>
+      <stop offset="1" stop-color="#2546E8"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- tile -->
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <circle cx="512" cy="482" r="430" fill="url(#glow)"/>
+
+  <!-- shield -->
+  <path d="M512 148 L800 252 C800 520 700 742 512 862 C324 742 224 520 224 252 Z"
+        fill="url(#shield)" stroke="url(#rim)" stroke-width="14" stroke-linejoin="round"/>
+  <!-- left facet highlight -->
+  <path d="M512 172 L512 836 C342 722 248 512 248 268 Z" fill="#FFFFFF" opacity="0.10"/>
+
+  <!-- magnifier -->
+  <circle cx="482" cy="452" r="122" fill="#0B1240" fill-opacity="0.35" stroke="#FFFFFF" stroke-width="44"/>
+  <line x1="578" y1="548" x2="672" y2="642" stroke="#FFFFFF" stroke-width="58" stroke-linecap="round"/>
+  <!-- amber check inside the lens -->
+  <path d="M420 456 L464 500 L540 412" fill="none" stroke="#FFB020" stroke-width="42"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

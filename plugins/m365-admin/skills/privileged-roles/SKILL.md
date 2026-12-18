@@ -28,8 +28,10 @@ None. Pass `-AdminUPN <admin@domain>` if the user names the account they expect 
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-PrivilegedRoleAudit.ps1" [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-PrivilegedRoleAudit.ps1" [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every (role, principal) row is in the CSV at `CsvPath`.

@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 # Pure functions for the ediscovery-access skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # Purview roles that let someone find, read, export, hold or delete other people's content
 $script:EDiscoveryRoles = @(

@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 # Pure functions for the mail-forwarding skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # Inbox rule folders an attacker moves mail into so the owner never sees it
 $script:StealthFolderPattern = '^(RSS Feeds|RSS Subscriptions|Deleted Items|Archive|Conversation History|Junk Email|Junk E-mail)$'

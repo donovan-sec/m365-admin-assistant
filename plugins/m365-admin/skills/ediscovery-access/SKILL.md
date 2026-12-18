@@ -29,8 +29,10 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]
 ```
 
 The script stops if the Graph and Purview sessions belong to different tenants, so one report never mixes two tenants. Progress goes to stderr. The JSON summary is the only thing on stdout. Every (person, role group, path) row is in the CSV at `CsvPath`.

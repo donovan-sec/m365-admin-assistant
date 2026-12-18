@@ -19,7 +19,7 @@ Each skill wraps a tested script and tells Claude how to run it, read the result
 In Claude Code:
 
 ```
-/plugin marketplace add donovan-sec/m365-admin-skills
+/plugin marketplace add donovan-sec/m365-admin-assistant
 /plugin install m365-admin@donovan-sec
 ```
 
@@ -62,9 +62,11 @@ Details in [SECURITY.md](SECURITY.md).
 .claude-plugin/marketplace.json        Marketplace catalog
 plugins/m365-admin/
   .claude-plugin/plugin.json           Plugin manifest
-  skills/<skill>/SKILL.md              What Claude reads
-  skills/<skill>/scripts/*.ps1         What actually runs
-  lib/M365Admin.Common.ps1             Shared helpers: sign in, retry, paging, safe CSV output
+  skills/<skill>/SKILL.md              What the model reads
+  skills/<skill>/scripts/*.ps1         What actually runs, including a copy of the shared helpers
+  evals/                               Trigger evals (claude plugin eval)
+lib/M365Admin.Common.ps1               Shared helpers: sign in, retry, paging, safe CSV output (edit here)
+tools/Sync-SharedLib.ps1               Copies lib/ into every skill so each one is self contained
 templates/skill-template/              Starting point for a new skill
 tests/                                 Pester tests
 docs/permissions.md                    Roles and scopes per skill
@@ -73,7 +75,7 @@ docs/permissions.md                    Roles and scopes per skill
 ## Adding a skill
 
 1. Copy `templates/skill-template/` to `plugins/m365-admin/skills/<name>/`.
-2. Put the script in `scripts/`. Keep parsing logic in a `*.Helpers.ps1` file that dot-sources `lib/M365Admin.Common.ps1`, so it can be unit tested offline and reuses the shared sign in, retry and report helpers.
+2. Put the script in `scripts/`. Keep parsing logic in a `*.Helpers.ps1` file that dot-sources `M365Admin.Common.ps1` from its own folder, so it can be unit tested offline and reuses the shared sign in, retry and report helpers. Run `pwsh tools/Sync-SharedLib.ps1` to copy the helpers in. Skills never load files from outside their own folder, so they work in any agent that supports skills.
 3. Add a row to the table above and to `docs/permissions.md`.
 4. Add Pester tests under `tests/`.
 5. Run `claude plugin validate .` before pushing.

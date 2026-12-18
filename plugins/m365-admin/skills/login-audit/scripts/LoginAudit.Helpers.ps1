@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 # Pure functions for the login-audit skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 $script:EntraErrorCodes = @{
     0     = 'Success'

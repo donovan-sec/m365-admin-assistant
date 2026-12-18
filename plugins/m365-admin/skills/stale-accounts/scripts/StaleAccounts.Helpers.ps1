@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 # Pure functions for the stale-accounts skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # Microsoft documents interactive sign in activity going back to April 2020, and the last
 # successful sign in from December 1, 2023 (not backfilled)

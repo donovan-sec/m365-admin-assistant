@@ -28,8 +28,10 @@ Why PowerShell: forwarding hides in three places (mailbox settings, inbox rules,
 
 ## Run
 
+`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-MailForwardingAudit.ps1" [-PartnerDomains fabrikam.com,contoso-parent.com] [-SkipInboxRules] [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-MailForwardingAudit.ps1" [-PartnerDomains fabrikam.com,contoso-parent.com] [-SkipInboxRules] [-AdminUPN <admin@domain>]
 ```
 
 The inbox rule pass makes one call per mailbox, so large tenants take a while. Progress goes to stderr. The JSON summary is the only thing on stdout. Every finding, including rule names, is in the CSV at `CsvPath` (owner only, in `~/.m365-admin-skills/reports/`).
