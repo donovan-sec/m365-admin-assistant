@@ -67,6 +67,7 @@ plugins/m365-admin/
   evals/                               Trigger evals (claude plugin eval)
 lib/M365Admin.Common.ps1               Shared helpers: sign in, retry, paging, safe CSV output (edit here)
 tools/Sync-SharedLib.ps1               Copies lib/ into every skill so each one is self contained
+tools/Build-OpenAIZip.ps1              Builds the OpenAI upload ZIP (adds the Desktop only flag)
 templates/skill-template/              Starting point for a new skill
 tests/                                 Pester tests
 docs/permissions.md                    Roles and scopes per skill

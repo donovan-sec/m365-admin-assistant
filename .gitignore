@@ -2,3 +2,4 @@ reports/
 *.csv
 .DS_Store
 plugins/m365-admin/evals/results/
+dist/
