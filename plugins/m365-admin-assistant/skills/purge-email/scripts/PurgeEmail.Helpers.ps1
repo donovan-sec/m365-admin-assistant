@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the purge-email skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 $script:SearchNamePrefix = 'M365AA-Purge-'
 $script:SearchNamePattern = '^M365AA-Purge-\d{8}T\d{6}Z$'

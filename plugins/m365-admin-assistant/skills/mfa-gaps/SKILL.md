@@ -1,7 +1,6 @@
 ---
 name: mfa-gaps
 description: Read-only report of users with no MFA method registered, users relying on phone or email only, and admins without a phishing-resistant method, from the Entra authentication methods registration report. Use when asked about MFA coverage, who doesn't have MFA, weak or SMS-only MFA, admin MFA strength, or passwordless and phishing-resistant adoption.
-argument-hint: ""
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-MfaGapAudit.ps1" *)
 ---
 
@@ -28,8 +27,10 @@ None. Pass `-AdminUPN <admin@domain>` if the user names the account they expect 
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-MfaGapAudit.ps1" [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-MfaGapAudit.ps1" [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every user is in the CSV at `CsvPath`.

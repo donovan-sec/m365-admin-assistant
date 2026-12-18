@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the revoke-sessions skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 $script:MaxUsersPerRun = 20
 $script:UserSelect = 'id,displayName,userPrincipalName,userType,accountEnabled'

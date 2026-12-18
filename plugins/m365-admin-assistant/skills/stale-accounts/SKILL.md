@@ -1,7 +1,6 @@
 ---
 name: stale-accounts
 description: Read-only report of enabled Entra ID accounts, members and guests, with no successful sign in for a set number of days (default 180), plus accounts that never signed in. Use when asked for stale, inactive, dormant or unused accounts, stale guests, who hasn't signed in, unused licenses, or a user access review of inactive users.
-argument-hint: "[days]"
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-StaleAccountAudit.ps1" *)
 ---
 
@@ -17,7 +16,7 @@ Why PowerShell: the Entra admin center can add a last sign in column, but it sho
 
 ## Inputs
 
-- **Days**: `$0`, from 1 to 3650. Default to 180 if not given.
+- **Days**: the inactivity threshold from the user's request, 1 to 3650. Default to 180 if not given.
 
 ## Prerequisites
 
@@ -28,8 +27,10 @@ Why PowerShell: the Entra admin center can add a last sign in column, but it sho
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-StaleAccountAudit.ps1" -Days <days> [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-StaleAccountAudit.ps1" -Days <days> [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every account, enabled and disabled, is in the CSV at `CsvPath`.

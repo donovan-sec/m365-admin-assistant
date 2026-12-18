@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the block-sender skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # The Defender portal takes 20 entries at a time; the same cap here limits a bad paste
 $script:MaxEntriesPerRun = 20

@@ -11,7 +11,7 @@
 function Write-Diagnostic {
     <#
     .SYNOPSIS
-      Writes progress and warnings to stderr so stdout stays clean JSON for Claude to read.
+      Writes progress and warnings to stderr so stdout stays clean JSON for the model to read.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Message)
@@ -130,7 +130,7 @@ function Format-UntrustedText {
     <#
     .SYNOPSIS
       Shortens tenant-controlled text and strips control characters before it goes into a
-      JSON summary. Claude treats it as data either way; this keeps it short and on one line.
+      JSON summary. The model treats it as data either way; this keeps it short and on one line.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -180,7 +180,7 @@ function Initialize-ReportFile {
       Creates an empty, owner-only CSV for a skill's report and returns its full path.
     .DESCRIPTION
       Default folder: ~/.m365-admin-skills/reports, outside any project, so tenant data can't
-      be committed to whatever repo Claude is working in. On macOS and Linux the default folder
+      be committed to whatever repo the agent is working in. On macOS and Linux the default folder
       is set to 700 and every file is created as 600.
 
       Names end in a UTC timestamp to the second. The file is opened with CreateNew, so a name
@@ -502,7 +502,7 @@ function Get-ChangeNotice {
       The warning every tenant changing skill puts at the top of its JSON summary.
     .DESCRIPTION
       Preview mode changes nothing and says what a real run would do. Execute mode says that
-      changes were made. Claude shows this text to the admin word for word.
+      changes were made. The model shows this text to the admin word for word.
     #>
     [CmdletBinding()]
     param(

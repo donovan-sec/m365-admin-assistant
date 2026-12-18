@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the ediscovery-access skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # Purview roles that let someone find, read, export, hold or delete other people's content
 $script:EDiscoveryRoles = @(
@@ -87,7 +87,7 @@ function New-EDiscoveryAccessRow {
 function Get-EDiscoveryAccessSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads. Search names stay out of it: anyone who can run a
+      Builds the JSON summary the model reads. Search names stay out of it: anyone who can run a
       search chooses them, so they only appear in the CSV.
     #>
     [CmdletBinding()]

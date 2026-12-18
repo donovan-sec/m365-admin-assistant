@@ -30,7 +30,7 @@
   Sign in to Graph with a device code instead of a browser window.
 
 .NOTES
-  Roles: see docs/permissions.md. Microsoft documents that viewing Purview role groups needs the
+  Roles: see https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md Microsoft documents that viewing Purview role groups needs the
   Role Management role (Organization Management role group) or Global Administrator.
   Graph delegated scopes: RoleManagement.Read.Directory, GroupMember.Read.All
   Modules: ExchangeOnlineManagement 3.x, Microsoft.Graph.Authentication

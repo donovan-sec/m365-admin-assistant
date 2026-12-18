@@ -1,7 +1,6 @@
 ---
 name: risky-users
 description: Read only report of users Microsoft Entra ID Protection flags as at risk or confirmed compromised, ranked by risk, with the risk detections behind each one (leaked credentials, unfamiliar sign in properties, impossible travel and so on). Use when asked who is risky, which accounts Microsoft thinks are compromised, about risky sign ins or ID Protection alerts, or where to start a security review.
-argument-hint: "[days]"
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-RiskyUsers.ps1" *)
 ---
 
@@ -17,7 +16,7 @@ Why PowerShell: the ID Protection pages split users and detections into separate
 
 ## Inputs
 
-- `$0`: days of risk detections to read, 1 to 90 (default 30).
+- **Days**: days of risk detections to read, 1 to 90 (default 30).
 - `-IncludeRemediated`: also list users whose risk was remediated or dismissed.
 
 Pass `-AdminUPN <admin@domain>` if the user names the account they expect to use.
@@ -31,8 +30,10 @@ Pass `-AdminUPN <admin@domain>` if the user names the account they expect to use
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-RiskyUsers.ps1" [-Days 30] [-IncludeRemediated] [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-RiskyUsers.ps1" [-Days 30] [-IncludeRemediated] [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every risky user is in the CSV at `CsvPath`.

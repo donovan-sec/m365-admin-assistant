@@ -1,7 +1,6 @@
 ---
 name: login-audit
 description: Read-only sign-in audit for one Microsoft 365 user covering up to 180 days, pulled from the Unified Audit Log with PowerShell. Use when asked to run a login audit, review sign-ins, investigate failed logins, lockouts, unfamiliar IPs, or legacy authentication for an account.
-argument-hint: <user@domain> [days]
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-LoginAudit.ps1" *)
 ---
 
@@ -13,8 +12,8 @@ Why PowerShell: the Entra admin center sign-in view only reaches back about 30 d
 
 ## Inputs
 
-- **User**: `$0` (a UPN such as `jdoe@contoso.com`). If it's missing or isn't a UPN, ask for it before running anything.
-- **Days**: `$1`, from 1 to 180. Default to 30 if not given.
+- **User**: the account to audit, from the user's request (a UPN such as `jdoe@contoso.com`). If it's missing or isn't a UPN, ask for it before running anything.
+- **Days**: how far back to look, from the user's request, 1 to 180. Default to 30 if not given.
 
 ## Prerequisites
 
@@ -24,8 +23,10 @@ Why PowerShell: the Entra admin center sign-in view only reaches back about 30 d
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-LoginAudit.ps1" -UserPrincipalName <upn> -Days <days>
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-LoginAudit.ps1" -UserPrincipalName <upn> -Days <days>
 ```
 
 Add `-AdminUPN <admin@domain>` if the user tells you which admin account to sign in with.

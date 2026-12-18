@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml"><img src="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-0.4.0-1D4ED8" alt="Version 0.4.0">
+  <img src="https://img.shields.io/badge/version-0.5.0-1D4ED8" alt="Version 0.5.0">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/PowerShell-7.6%2B-012456?logo=powershell&logoColor=white" alt="PowerShell 7.6+">
   <img src="https://img.shields.io/badge/tenant_changes-only_after_you_say_yes-D97706" alt="Tenant changes only after you say yes">
@@ -126,10 +126,11 @@ More in [SECURITY.md](SECURITY.md).
 <br>
 
 1. Copy `templates/skill-template/` to `plugins/m365-admin-assistant/skills/<name>/`.
-2. Put the script in `scripts/`. Keep parsing logic in a `*.Helpers.ps1` file that dot sources `lib/M365Admin.Common.ps1`, so it can be unit tested offline and reuses the shared sign in, retry and report helpers.
+2. Put the script in `scripts/`. Keep parsing logic in a `*.Helpers.ps1` file that dot sources `M365Admin.Common.ps1` from its own folder, so it can be unit tested offline and reuses the shared sign in, retry and report helpers. Run `pwsh tools/Sync-SharedLib.ps1` to copy the shared files in. A skill never loads files from outside its own folder, so it works in any agent that supports skills.
 3. Add a row to the table above and to `docs/permissions.md`. If it changes the tenant, follow [the change pattern](docs/permissions.md#skills-that-change-the-tenant) and copy one of the incident response skills.
 4. Add Pester tests under `tests/`.
-5. Run `claude plugin validate .` before pushing.
+5. Add a trigger case under `plugins/m365-admin-assistant/evals/` and run `claude plugin eval plugins/m365-admin-assistant`.
+6. Run `claude plugin validate .` before pushing.
 
 </details>
 
@@ -141,9 +142,13 @@ More in [SECURITY.md](SECURITY.md).
 .claude-plugin/marketplace.json            Marketplace catalog
 plugins/m365-admin-assistant/
   .claude-plugin/plugin.json               Plugin manifest and icon
-  skills/<skill>/SKILL.md                  What Claude reads
-  skills/<skill>/scripts/*.ps1             What actually runs
-  lib/M365Admin.Common.ps1                 Shared sign in, retry, paging and safe CSV output
+  skills/<skill>/SKILL.md                  What the model reads
+  skills/<skill>/scripts/*.ps1             What actually runs, with synced copies of shared files
+  evals/                                   Trigger evals (claude plugin eval)
+lib/M365Admin.Common.ps1                   Shared sign in, retry, paging and safe CSV output (edit here)
+tools/shared-files.psd1                    Which shared files each skill gets
+tools/Sync-SharedLib.ps1                   Copies shared files into each skill
+tools/Build-OpenAIZip.ps1                  Builds the OpenAI upload ZIP (Desktop only flag)
 templates/skill-template/                  Starting point for a new skill
 tests/                                     Pester tests
 docs/permissions.md                        Roles and scopes per skill

@@ -1,8 +1,8 @@
 #Requires -Version 7.6
 # Pure functions for the compromised-account skill. No tenant calls here, so they can be unit tested offline.
-# Reuses the mail-forwarding skill's helpers (they dot-source the shared lib), so both skills judge
-# forwarding and inbox rules the same way.
-. (Join-Path $PSScriptRoot '..' '..' 'mail-forwarding' 'scripts' 'MailForwarding.Helpers.ps1')
+# Reuses the mail-forwarding skill's helpers (synced copy, see tools/shared-files.psd1), so both skills
+# judge forwarding and inbox rules the same way.
+. (Join-Path $PSScriptRoot 'MailForwarding.Helpers.ps1')
 
 $script:UserSelect = 'id,displayName,userPrincipalName,userType,accountEnabled,createdDateTime,lastPasswordChangeDateTime'
 $script:ModernClientApps = @('Browser', 'Mobile Apps and Desktop clients')
