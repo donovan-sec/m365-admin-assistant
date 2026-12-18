@@ -28,6 +28,7 @@ jobs:
           Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force
           Invoke-ScriptAnalyzer -Path ./plugins -Recurse -Severity Error, Warning -EnableExit
           Invoke-ScriptAnalyzer -Path ./tools -Recurse -Severity Error, Warning -EnableExit
+          Invoke-ScriptAnalyzer -Path ./lib -Recurse -Severity Error, Warning -EnableExit
           Invoke-Pester -Path ./tests -CI
 
   secrets:

@@ -18,11 +18,18 @@ $source = Join-Path $repo 'lib' 'M365Admin.Common.ps1'
 $sourceBytes = [System.IO.File]::ReadAllBytes($source)
 $stale = @()
 
-foreach ($skill in Get-ChildItem (Join-Path $repo 'plugins' 'm365-admin' 'skills') -Directory) {
+foreach ($skill in Get-ChildItem -LiteralPath (Join-Path $repo 'plugins' 'm365-admin' 'skills') -Directory) {
     $scripts = Join-Path $skill.FullName 'scripts'
-    if (-not (Test-Path $scripts)) { continue }
+    if (-not (Test-Path -LiteralPath $scripts -PathType Container)) {
+        # Fine for an instructions-only skill; an error if SKILL.md expects scripts it doesn't have
+        $md = Join-Path $skill.FullName 'SKILL.md'
+        if ((Test-Path -LiteralPath $md) -and (Select-String -LiteralPath $md -Pattern '/scripts/' -SimpleMatch -Quiet)) {
+            throw "$($skill.Name)/SKILL.md references scripts/ but the folder is missing."
+        }
+        continue
+    }
     $target = Join-Path $scripts 'M365Admin.Common.ps1'
-    $same = (Test-Path $target) -and
+    $same = (Test-Path -LiteralPath $target) -and
         [System.Linq.Enumerable]::SequenceEqual([byte[]]$sourceBytes, [byte[]][System.IO.File]::ReadAllBytes($target))
     if ($same) { continue }
     $stale += $skill.Name

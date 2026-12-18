@@ -64,7 +64,7 @@ function ConvertFrom-LoginAuditRecord {
 function Get-LoginAuditSummary {
     <#
     .SYNOPSIS
-      Builds the summary object Claude reads to write its findings.
+      Builds the summary object the model reads to write its findings.
     #>
     [CmdletBinding()]
     param(

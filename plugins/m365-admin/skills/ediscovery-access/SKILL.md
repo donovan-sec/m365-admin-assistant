@@ -1,7 +1,6 @@
 ---
 name: ediscovery-access
 description: Read-only audit of who can search, export or purge other people's mail and files with Microsoft Purview eDiscovery - Purview role groups, Entra roles that inherit them, groups expanded to people - plus recent exports and purges. Use when asked who can run content searches, who can read everyone's email, who can export or purge mailbox content, or to review eDiscovery or Purview permissions.
-argument-hint: "[--skip-graph]"
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-EDiscoveryAccessAudit.ps1" *)
 ---
 
@@ -29,7 +28,7 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 
 ## Run
 
-`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
 
 ```
 pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]

@@ -67,7 +67,7 @@ function ConvertTo-StaleAccountRow {
 function Get-StaleAccountSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads. Findings cover enabled accounts only.
+      Builds the JSON summary the model reads. Findings cover enabled accounts only.
     #>
     [CmdletBinding()]
     param(

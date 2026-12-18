@@ -1,6 +1,6 @@
 # m365-admin
 
-Chat-driven Microsoft 365 tenant audits for Claude. Each skill wraps a tested PowerShell script (Exchange Online or Microsoft Graph), runs it with least privilege, and reports security findings in plain language.
+Chat-driven Microsoft 365 tenant audits for Claude, ChatGPT and other agents that support skills. Each skill wraps a tested PowerShell script (Exchange Online or Microsoft Graph), runs it with least privilege, and reports security findings in plain language.
 
 ## Skills
 

@@ -77,7 +77,7 @@ function ConvertTo-MfaGapRow {
 function Get-MfaGapSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads: admins first, then members, then guests.
+      Builds the JSON summary the model reads: admins first, then members, then guests.
     #>
     [CmdletBinding()]
     param(

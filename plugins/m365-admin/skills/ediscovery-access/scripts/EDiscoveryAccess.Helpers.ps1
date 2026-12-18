@@ -87,7 +87,7 @@ function New-EDiscoveryAccessRow {
 function Get-EDiscoveryAccessSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads. Search names stay out of it: anyone who can run a
+      Builds the JSON summary the model reads. Search names stay out of it: anyone who can run a
       search chooses them, so they only appear in the CSV.
     #>
     [CmdletBinding()]

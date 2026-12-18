@@ -66,7 +66,7 @@ function ConvertTo-RoleAssignmentRow {
 function Get-PrivilegedRoleSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads, checked against Microsoft's published guidance:
+      Builds the JSON summary the model reads, checked against Microsoft's published guidance:
       fewer than five Global Administrators, fewer than ten privileged role assignments,
       and no on-premises synced accounts in admin roles.
     #>

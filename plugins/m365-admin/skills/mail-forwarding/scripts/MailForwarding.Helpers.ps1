@@ -201,7 +201,7 @@ function Get-ExternalForwardingControl {
 function Get-MailForwardingSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads. Rule names stay out of it: users and attackers
+      Builds the JSON summary the model reads. Rule names stay out of it: users and attackers
       choose them, so they only appear in the CSV.
     #>
     [CmdletBinding()]
@@ -225,7 +225,7 @@ function Get-MailForwardingSummary {
 
     $warning = $null
     if (-not $InboxRulesChecked) { $warning = 'Inbox rules were not checked, so forwarding set through rules (the usual business email compromise method) is not covered.' }
-    elseif ($InboxRuleErrors -gt 0) { $warning = "Inbox rules could not be read for $InboxRuleErrors mailbox(es), so those mailboxes aren't covered. Re-run, or check the role setup in docs/permissions.md." }
+    elseif ($InboxRuleErrors -gt 0) { $warning = "Inbox rules could not be read for $InboxRuleErrors mailbox(es), so those mailboxes aren't covered. Re-run, or check the role setup in https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md" }
 
     # Worst first: hidden, then disabled owners, then forwards that drop the original
     $top = $external |

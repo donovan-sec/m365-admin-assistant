@@ -1,7 +1,6 @@
 ---
 name: your-skill-name
 description: One sentence on what it does and the data source, then "Use when asked to ..." with the phrases an admin would actually type.
-argument-hint: <user@domain> [days]
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-YourSkill.ps1" *)
 ---
 
@@ -15,8 +14,8 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 
 ## Inputs
 
-- `$0`: ...
-- `$1`: ... (default ...)
+- **Input name**: what it is, taken from the user's request. Ask if it's missing.
+- **Other input**: what it is (default ...).
 
 ## Prerequisites
 
@@ -26,7 +25,7 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 
 ## Run
 
-`<skill-dir>` is the absolute path of the folder this SKILL.md is in. Quote the path, since it may contain spaces.
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
 
 ```
 pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-YourSkill.ps1" -Param <value>
