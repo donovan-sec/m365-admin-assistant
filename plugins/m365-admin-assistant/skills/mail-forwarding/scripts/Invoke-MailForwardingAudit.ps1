@@ -29,7 +29,8 @@
   Optional admin account for the interactive Exchange Online sign in.
 
 .NOTES
-  Roles: see docs/permissions.md. Get-InboxRule does not work for Global Reader or
+  Roles: https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md
+  Get-InboxRule does not work for Global Reader or
   View-Only Organization Management, so the inbox rule pass needs a role that includes it.
   Module: ExchangeOnlineManagement 3.x
 #>
@@ -153,7 +154,7 @@ Invoke-SkillMain -ScriptBlock {
     $summary = Get-MailForwardingSummary -Mailboxes $mailboxes -Findings $all -InboxRulesChecked $checked -InboxRuleErrors $ruleErrors
     if ($rulesUnavailable) {
         $summary.Complete = $false
-        $summary.Warning = "This account can't run Get-InboxRule, so inbox rules were not checked. Global Reader and View-Only Organization Management can't run it; see docs/permissions.md for a least privilege role, or re-run with -SkipInboxRules to make the skip explicit."
+        $summary.Warning = "This account can't run Get-InboxRule, so inbox rules were not checked. Global Reader and View-Only Organization Management can't run it; see https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md for a least privilege role, or re-run with -SkipInboxRules to make the skip explicit."
     }
     $summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue $exo.Account
     $summary | Add-Member -NotePropertyName TenantId -NotePropertyValue $exo.TenantId

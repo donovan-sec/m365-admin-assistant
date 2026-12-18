@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the privileged-roles skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # Used only when Graph doesn't return a role's isPrivileged flag. Microsoft labels these roles
 # PRIVILEGED in the Entra admin center; the flag from Graph wins whenever it's present.
@@ -66,7 +66,7 @@ function ConvertTo-RoleAssignmentRow {
 function Get-PrivilegedRoleSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads, checked against Microsoft's published guidance:
+      Builds the JSON summary the model reads, checked against Microsoft's published guidance:
       fewer than five Global Administrators, fewer than ten privileged role assignments,
       and no on-premises synced accounts in admin roles.
     #>

@@ -1,7 +1,6 @@
 ---
 name: mail-forwarding
 description: Read-only Exchange Online audit of every place mail forwarding can hide - mailbox forwarding, inbox rules (including hidden ones) that forward or redirect, and the org controls that decide whether external forwards leave the tenant. Use when asked to check mail forwarding, find external forwards, review inbox rules, look for business email compromise, or check whether offboarded users still forward mail.
-argument-hint: "[partner-domain ...] [--skip-rules]"
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-MailForwardingAudit.ps1" *)
 ---
 
@@ -23,13 +22,15 @@ Why PowerShell: forwarding hides in three places (mailbox settings, inbox rules,
 ## Prerequisites
 
 - PowerShell 7.6+ and `ExchangeOnlineManagement` 3.x.
-- **Global Reader** covers mailbox forwarding and org controls. **Inbox rules need more**: Microsoft documents that `Get-InboxRule` doesn't work for Global Reader or View-Only Organization Management. See `docs/permissions.md` for a least-privilege role that adds only `Get-InboxRule`. If the user only has Global Reader, say so before running and offer `-SkipInboxRules`.
+- **Global Reader** covers mailbox forwarding and org controls. **Inbox rules need more**: Microsoft documents that `Get-InboxRule` doesn't work for Global Reader or View-Only Organization Management. See https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md for a least-privilege role that adds only `Get-InboxRule`. If the user only has Global Reader, say so before running and offer `-SkipInboxRules`.
 - Sign in is interactive. Never ask the user for a password, token or secret in chat.
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-MailForwardingAudit.ps1" [-PartnerDomains fabrikam.com,contoso-parent.com] [-SkipInboxRules] [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-MailForwardingAudit.ps1" [-PartnerDomains fabrikam.com,contoso-parent.com] [-SkipInboxRules] [-AdminUPN <admin@domain>]
 ```
 
 The inbox rule pass makes one call per mailbox, so large tenants take a while. Progress goes to stderr. The JSON summary is the only thing on stdout. Every finding, including rule names, is in the CSV at `CsvPath` (owner only, in `~/.m365-admin-skills/reports/`).

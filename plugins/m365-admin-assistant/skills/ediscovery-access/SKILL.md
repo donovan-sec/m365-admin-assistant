@@ -1,7 +1,6 @@
 ---
 name: ediscovery-access
 description: Read-only audit of who can search, export or purge other people's mail and files with Microsoft Purview eDiscovery - Purview role groups, Entra roles that inherit them, groups expanded to people - plus recent exports and purges. Use when asked who can run content searches, who can read everyone's email, who can export or purge mailbox content, or to review eDiscovery or Purview permissions.
-argument-hint: "[--skip-graph]"
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-EDiscoveryAccessAudit.ps1" *)
 ---
 
@@ -29,8 +28,10 @@ Why PowerShell: access comes from three places at once: Purview role groups, Ent
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-EDiscoveryAccessAudit.ps1" [-SkipGraph] [-AdminUPN <admin@domain>]
 ```
 
 The script stops if the Graph and Purview sessions belong to different tenants, so one report never mixes two tenants. Progress goes to stderr. The JSON summary is the only thing on stdout. Every (person, role group, path) row is in the CSV at `CsvPath`.

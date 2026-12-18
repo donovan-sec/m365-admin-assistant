@@ -1,7 +1,6 @@
 ---
 name: privileged-roles
 description: Read-only inventory of who holds every Microsoft Entra admin role - active and PIM eligible, direct and through groups - checked against Microsoft's published guidance. Use when asked who the admins are, to review admin or privileged role assignments, count Global Admins, find guests or disabled accounts with admin roles, or prepare an access review.
-argument-hint: ""
 allowed-tools: Bash(pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-PrivilegedRoleAudit.ps1" *)
 ---
 
@@ -28,8 +27,10 @@ None. Pass `-AdminUPN <admin@domain>` if the user names the account they expect 
 
 ## Run
 
+Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (the skill's base directory). Keep the double quotes. Never use a relative path or pass `<skill-dir>` literally.
+
 ```
-pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/Invoke-PrivilegedRoleAudit.ps1" [-AdminUPN <admin@domain>]
+pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-PrivilegedRoleAudit.ps1" [-AdminUPN <admin@domain>]
 ```
 
 Progress goes to stderr. The JSON summary is the only thing on stdout. Every (role, principal) row is in the CSV at `CsvPath`.

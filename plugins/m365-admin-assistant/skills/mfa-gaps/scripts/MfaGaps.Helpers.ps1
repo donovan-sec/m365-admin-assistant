@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the mfa-gaps skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 # methodsRegistered values. Microsoft's docs give examples, not a closed list, so anything that
 # matches none of these is reported as unclassified instead of guessed at.
@@ -77,7 +77,7 @@ function ConvertTo-MfaGapRow {
 function Get-MfaGapSummary {
     <#
     .SYNOPSIS
-      Builds the JSON summary Claude reads: admins first, then members, then guests.
+      Builds the JSON summary the model reads: admins first, then members, then guests.
     #>
     [CmdletBinding()]
     param(

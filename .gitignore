@@ -1,3 +1,5 @@
 reports/
 *.csv
 .DS_Store
+plugins/m365-admin-assistant/evals/results/
+dist/

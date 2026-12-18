@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the login-audit skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 $script:EntraErrorCodes = @{
     0     = 'Success'
@@ -64,7 +64,7 @@ function ConvertFrom-LoginAuditRecord {
 function Get-LoginAuditSummary {
     <#
     .SYNOPSIS
-      Builds the summary object Claude reads to write its findings.
+      Builds the summary object the model reads to write its findings.
     #>
     [CmdletBinding()]
     param(

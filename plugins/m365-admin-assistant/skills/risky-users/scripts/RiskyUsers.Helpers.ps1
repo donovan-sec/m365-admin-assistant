@@ -1,6 +1,6 @@
 #Requires -Version 7.6
 # Pure functions for the risky-users skill. No tenant calls here, so they can be unit tested offline.
-. (Join-Path $PSScriptRoot '..' '..' '..' 'lib' 'M365Admin.Common.ps1')
+. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')
 
 $script:OpenRiskStates = @('atRisk', 'confirmedCompromised')
 $script:LevelOrder = @{ high = 0; medium = 1; low = 2; hidden = 3; none = 4 }
