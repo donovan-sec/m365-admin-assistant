@@ -21,7 +21,7 @@
   Purview only: no group expansion and no Entra role holders. The summary is marked incomplete.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional admin account for the sign ins.

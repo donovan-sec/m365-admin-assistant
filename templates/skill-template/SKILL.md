@@ -10,7 +10,7 @@ What it answers, in one or two sentences, and why PowerShell beats the portal fo
 
 ## Changes tenant
 
-**No.** (If yes: name the section `## ⚠️ Changes tenant: YES`, give the script a required `-Mode Preview|Execute` parameter, pre-approve only `-Mode Preview` in `allowed-tools`, and follow the six steps in revoke-sessions/SKILL.md: warn, preview, show the `Warning` word for word, ask, execute, confirm. Use `Get-ChangeNotice`, `Write-ChangeBanner`, `New-ActionLogEntry` and `Save-ActionLog` from the shared lib.)
+**No.** (If yes: name the section `## ⚠️ Changes tenant: YES`, give the script a required `-Mode Preview|Execute` parameter, pre-approve only `-Mode Preview` in `allowed-tools`, and follow the six steps in revoke-sessions/SKILL.md: warn, preview, show the `Warning` word for word, ask, execute, confirm. Use `Get-ChangeNotice`, `Write-ChangeBanner`, `New-ActionLogEntry` and `Add-ActionLogEntry` from the shared lib, and create the log with `Initialize-ReportFile` before the first change.)
 
 ## Inputs
 
@@ -31,7 +31,7 @@ Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (
 pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-YourSkill.ps1" -Param <value>
 ```
 
-The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only, never the current directory). Progress goes to stderr.
+The script prints a JSON summary to stdout and writes detail to `~/.m365-admin-skills/reports/` (owner only on macOS and Linux, never the current directory). Progress goes to stderr.
 
 Build the script on `M365Admin.Common.ps1`, the shared helpers that `tools/Sync-SharedLib.ps1` copies into this skill's `scripts/` folder. Dot-source it from your `*.Helpers.ps1` with `. (Join-Path $PSScriptRoot 'M365Admin.Common.ps1')`:
 

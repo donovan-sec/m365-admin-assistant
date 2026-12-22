@@ -6,7 +6,7 @@ Use a test tenant with made up users, never a production or client tenant. It ne
 
 ## Set up the test tenant
 
-1. Create `test1` and `test2` as normal users with mailboxes. Sign in once as `test1`, register an MFA method, and leave `test2` unused with no MFA.
+1. Create `test1` and `test2` as normal users with mailboxes. Sign in once as `test1`, register Microsoft Authenticator, and leave `test2` unused with no MFA.
 2. On `test1`, set mailbox forwarding to an outside address you own, and add an inbox rule that forwards to it and marks mail as read.
 3. Send both users an email with the subject `Purge test 8841` from an outside address you own.
 4. Create an auditor account and give it only the role in the table. Change the role between skills. Testing as Global Administrator doesn't prove least privilege.
@@ -46,6 +46,8 @@ pwsh -NoProfile -File compromised-account/scripts/Invoke-CompromisedAccount.ps1 
 ```
 
 For `purge-email`, wait until the preview says `SearchStatus` is `Completed`. If it isn't, run the preview again with `-SearchName SEARCHNAME`.
+
+Before the real purge, check that the preview found exactly the two test emails. Afterwards `PurgeStatus` should be `Completed`.
 
 Also run `purge-email` and `ediscovery-access` once on Windows, the only platform Microsoft supports for them.
 

@@ -36,10 +36,10 @@
 
 .PARAMETER ConfirmToken
   Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
-  entries, the days or the reason differ from the preview.
+  entries, what would happen to each one, the days or the reason differ from the preview.
 
 .PARAMETER OutputDirectory
-  Where the action log is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the action log is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to
@@ -100,28 +100,25 @@ Invoke-SkillMain -ScriptBlock {
     $actionLogPath = $null
     if ($Mode -eq 'Execute') {
         $note = Get-BlockNote -Reason $Reason -Actor $session.Account
-        try {
-            foreach ($p in $plans) {
-                if ($p.Plan -ne 'Block') {
-                    $log.Add((New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Skipped -Actor $session.Account -Detail ($p.Notes -join ' ')))
-                    continue
-                }
-                $params = @{ ListType = 'Sender'; Block = $true; Entries = @($p.Entry); Notes = $note; ErrorAction = 'Stop' }
-                if ($expiration) { $params.ExpirationDate = $expiration } else { $params.NoExpiration = $true }
-                try {
-                    New-TenantAllowBlockListItems @params | Out-Null
-                    $detail = if ($expiration) { 'Expires ' + $expiration.ToString('yyyy-MM-ddTHH:mm:ssZ') } else { 'No expiry' }
-                    $log.Add((New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Done -Actor $session.Account -Detail $detail))
-                    Write-Diagnostic "Blocked $($p.Entry)"
-                }
-                catch {
-                    $log.Add((New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Failed -Actor $session.Account -Detail $_.Exception.Message))
-                    Write-Diagnostic "Failed to block $($p.Entry): $($_.Exception.Message)"
-                }
+        # Made before the first change, so a run that can't log stops here
+        $actionLogPath = Initialize-ReportFile -Skill 'block-sender' -Label 'actions' -OutputDirectory $OutputDirectory
+        foreach ($p in $plans) {
+            if ($p.Plan -ne 'Block') {
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Skipped -Actor $session.Account -Detail ($p.Notes -join ' '))
+                continue
             }
-        }
-        finally {
-            $actionLogPath = Save-ActionLog -Skill 'block-sender' -Entries $log.ToArray() -OutputDirectory $OutputDirectory
+            $params = @{ ListType = 'Sender'; Block = $true; Entries = @($p.Entry); Notes = $note; ErrorAction = 'Stop' }
+            if ($expiration) { $params.ExpirationDate = $expiration } else { $params.NoExpiration = $true }
+            try {
+                New-TenantAllowBlockListItems @params | Out-Null
+                $detail = if ($expiration) { 'Expires ' + $expiration.ToString('yyyy-MM-ddTHH:mm:ssZ') } else { 'No expiry' }
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Done -Actor $session.Account -Detail $detail)
+                Write-Diagnostic "Blocked $($p.Entry)"
+            }
+            catch {
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'BlockSender' -Target $p.Entry -Result Failed -Actor $session.Account -Detail $_.Exception.Message)
+                Write-Diagnostic "Failed to block $($p.Entry): $($_.Exception.Message)"
+            }
         }
     }
 

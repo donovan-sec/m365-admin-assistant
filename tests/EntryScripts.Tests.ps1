@@ -30,7 +30,9 @@ Describe 'Entry scripts' {
 `$found = @((Get-Module -ListAvailable ExchangeOnlineManagement, Microsoft.Graph.Authentication).Path)
 if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q $fakes)) })) { [Console]::Error.WriteLine('NOT ISOLATED'); exit 97 }
 & $(& $q $Script) $($words -join ' ')
+if (`$LASTEXITCODE) { exit `$LASTEXITCODE }
 "@
+            foreach ($x in 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME') { [void]$psi.Environment.Remove($x) }
             foreach ($a in '-NoProfile', '-NonInteractive', '-File', $wrapper) { $psi.ArgumentList.Add($a) }
             $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
             $psi.WorkingDirectory = $userHome
@@ -84,7 +86,7 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
             }
             Import-Csv -LiteralPath $r.Json.CsvPath | Should -Not -BeNullOrEmpty
             # No cell may start as a spreadsheet formula
-            (Get-Content -LiteralPath $r.Json.CsvPath | Select-Object -Skip 1) -join "`n" | Should -Not -Match '(?m)(^|,)"[=+@]'
+            (Get-Content -LiteralPath $r.Json.CsvPath | Select-Object -Skip 1) -join "`n" | Should -Not -Match '(?m)(^|,)"[=+@\-\t]'
         }
     }
 
@@ -122,6 +124,14 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
             $scope['drop@evil.example'] | Should -Be 'External'
             $scope['drop2@evil.example'] | Should -Be 'External'
             $scope['contact@outside.example'] | Should -Be 'External'
+        }
+        It 'is not complete when an organization control could not be read' {
+            $ok = Invoke-Entry mail-forwarding Invoke-MailForwardingAudit.ps1
+            $ok.Json.Complete | Should -BeTrue
+            $r = Invoke-Entry mail-forwarding Invoke-MailForwardingAudit.ps1 -Flags 'no-remotedomain'
+            $r.ExitCode | Should -Be 0 -Because $r.Err
+            $r.Json.Complete | Should -BeFalse
+            $r.Json.Warning | Should -Match 'default remote domain'
         }
         It 'keeps attacker chosen rule names out of the JSON' {
             $r = Invoke-Entry mail-forwarding Invoke-MailForwardingAudit.ps1
@@ -215,6 +225,15 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
                 $r.Writes.Count | Should -Be 0
             }
         }
+        It '<Skill>: changes nothing when the action log cannot be created' -ForEach $changing {
+            $file = Join-Path $TestDrive 'not-a-folder.txt'
+            Set-Content -LiteralPath $file -Value 'x'
+            $p = Invoke-Entry $Skill $Script -With (@('-Mode', 'Preview') + $With)
+            $r = Invoke-Entry $Skill $Script -With (@('-Mode', 'Execute') + $With + @('-ConfirmToken', $p.Json.ConfirmToken, '-OutputDirectory', $file))
+            $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'not-a-folder'
+            $r.Writes.Count | Should -Be 0
+        }
         It 'a token from one tenant does not work in another' {
             $p = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With '-Mode', 'Preview', '-User', 'jdoe@contoso.com'
             $r = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With '-Mode', 'Execute', '-User', 'jdoe@contoso.com', '-ConfirmToken', $p.Json.ConfirmToken -Flags 'other-tenant'
@@ -224,6 +243,7 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
         It '<Skill>: refuses when what would happen changed since the preview (<Before> to <After>)' -ForEach @(
             @{ Skill = 'compromised-account'; Script = 'Invoke-CompromisedAccount.ps1'; With = @('-User', 'jdoe@contoso.com', '-SkipMailbox'); Before = 'jdoe-disabled'; After = '' }
             @{ Skill = 'revoke-sessions'; Script = 'Invoke-RevokeSessions.ps1'; With = @('-User', 'jdoe@contoso.com'); Before = ''; After = 'jdoe-recreated' }
+            @{ Skill = 'revoke-sessions'; Script = 'Invoke-RevokeSessions.ps1'; With = @('-User', 'jdoe@contoso.com'); Before = 'jdoe-guest'; After = '' }
             @{ Skill = 'block-sender'; Script = 'Invoke-BlockSender.ps1'; With = @('-Entry', 'already@evil.example,bad@evil.example'); Before = ''; After = 'block-expired' }
         ) {
             $p = Invoke-Entry $Skill $Script -With (@('-Mode', 'Preview') + $With) -Flags $Before
@@ -239,9 +259,12 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
             $r = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With (@('-Mode', 'Execute') + $w + @('-ConfirmToken', $p.Json.ConfirmToken))
             $r.ExitCode | Should -Be 0 -Because $r.Err
             $r.Writes.Count | Should -Be 1
-            $r.Writes[0].uri | Should -BeLike '*00000000000b/revokeSignInSessions'
+            $r.Writes[0].uri | Should -Be 'https://graph.microsoft.com/v1.0/users/00000000-0000-0000-0000-00000000000b/revokeSignInSessions'
             $r.Json.Revoked | Should -Be 'jdoe@contoso.com'
-            (Import-Csv -LiteralPath $r.Json.ActionLogPath).Result | Should -Be 'Done'
+            $row = Import-Csv -LiteralPath $r.Json.ActionLogPath
+            $row.Result | Should -Be 'Done'
+            $row.Actor | Should -Be 'admin@contoso.com'
+            $row.Target | Should -Be 'jdoe@contoso.com'
         }
         It 'revoke-sessions takes several users as one comma separated argument, and skips a guest' {
             $r = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With '-Mode', 'Preview', '-User', 'jdoe@contoso.com,guest_x.com#EXT#@contoso.onmicrosoft.com,nobody@contoso.com'
@@ -284,6 +307,12 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
             $r.Writes.uri | Should -Be @('https://graph.microsoft.com/v1.0/users/00000000-0000-0000-0000-00000000000b', 'https://graph.microsoft.com/v1.0/users/00000000-0000-0000-0000-00000000000b/revokeSignInSessions')
             $r.Writes[0].body | Should -Be '{"accountEnabled":false}'
             $r.Json.User.AccountEnabled | Should -BeFalse
+        }
+        It 'compromised-account is not complete when there are more sign ins than it reads' {
+            $r = Invoke-Entry compromised-account Invoke-CompromisedAccount.ps1 -With '-Mode', 'Preview', '-User', 'jdoe@contoso.com' -Flags 'many-signins'
+            $r.Json.SignIns.Truncated | Should -BeTrue
+            $r.Json.Complete | Should -BeFalse
+            "$($r.Json.Gaps)" | Should -Match 'newest 500 sign ins'
         }
         It 'compromised-account says which step failed when the target is an admin' {
             $w = '-User', 'jdoe@contoso.com', '-SkipMailbox'
@@ -366,6 +395,34 @@ if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q
             $again.ExitCode | Should -Not -Be 0
             $again.Err | Should -Match 'already been purged'
             $again.Writes.Count | Should -Be 0
+        }
+        It 'refuses when the search now covers other mailboxes, even with the same total' {
+            $p = Invoke-Purge (@('-Mode', 'Preview') + $terms)
+            $r = Invoke-Purge ('-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken) -Flags 'other-mailbox' -State $p.State
+            $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'does not match'
+            $r.Writes.Count | Should -Be 0
+        }
+        It 'deletes nothing when the action log cannot be created' {
+            $file = Join-Path $TestDrive 'not-a-folder.txt'
+            Set-Content -LiteralPath $file -Value 'x'
+            $p = Invoke-Purge (@('-Mode', 'Preview') + $terms)
+            $r = Invoke-Purge ('-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken, '-OutputDirectory', $file) -State $p.State
+            $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'not-a-folder'
+            $r.Writes.Count | Should -Be 0
+        }
+        It 'says so, and logs it, when the service reports a failed purge' {
+            $p = Invoke-Purge (@('-Mode', 'Preview') + $terms)
+            $r = Invoke-Purge ('-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken) -Flags 'purge-failed' -State $p.State
+            $r.Json.PurgeStatus | Should -Be 'Failed'
+            $r.Json.Warning | Should -Match 'ended it with status Failed.*may already be deleted'
+            $r.Json.Warning | Should -Not -Match 'still be running'
+            (Import-Csv -LiteralPath $r.Json.ActionLogPath).Result | Should -Be @('Started', 'Failed')
+        }
+        It 'warns with the full count when the mailbox breakdown is partial' {
+            $p = Invoke-Purge (@('-Mode', 'Preview') + $terms) -Flags 'part-breakdown'
+            $p.Json.Warning | Should -Match 'up to 14 of the 14 messages.*at least 1 mailboxes'
         }
         It 'refuses to purge a search that found nothing' {
             $p = Invoke-Purge (@('-Mode', 'Preview') + $terms) -Flags 'no-hits'

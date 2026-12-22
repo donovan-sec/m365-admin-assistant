@@ -17,7 +17,7 @@
   The inactivity window, 1 to 3650. Default 180.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to

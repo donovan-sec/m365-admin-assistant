@@ -33,7 +33,7 @@ Replace `<skill-dir>` with the absolute path of the folder this SKILL.md is in (
 pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-MailForwardingAudit.ps1" [-PartnerDomains fabrikam.com,contoso-parent.com] [-SkipInboxRules] [-AdminUPN <admin@domain>]
 ```
 
-The inbox rule pass makes one call per mailbox, so large tenants take a while. Progress goes to stderr. The JSON summary is the only thing on stdout. Every finding, including rule names, is in the CSV at `CsvPath` (owner only, in `~/.m365-admin-skills/reports/`).
+The inbox rule pass makes one call per mailbox, so large tenants take a while. Progress goes to stderr. The JSON summary is the only thing on stdout. Every finding, including rule names, is in the CSV at `CsvPath` (in `~/.m365-admin-skills/reports/`, owner only on macOS and Linux).
 
 ## Report back
 

@@ -32,11 +32,11 @@
   Don't connect to Exchange Online (no forwarding or inbox rule checks).
 
 .PARAMETER ConfirmToken
-  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant or the
-  user differs from the preview.
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
+  user or the steps it would take differ from the preview.
 
 .PARAMETER OutputDirectory
-  Where the evidence CSV and action log go. Default ~/.m365-admin-skills/reports (owner only).
+  Where the evidence CSV and action log go. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to
@@ -109,6 +109,7 @@ Invoke-SkillMain -ScriptBlock {
         $rows = @(@($page.value) | Where-Object { $_ } | ConvertTo-SignInEvidence)
         foreach ($r in $rows) { $evidence.Add($r) }
         $signInSummary = Get-SignInSummary -Evidence $rows -Truncated ([bool]$page.PSObject.Properties['@odata.nextLink'])
+        if ($signInSummary.Truncated) { $gaps.Add("Only the newest $($script:MaxSignIns) sign ins were read. Use a smaller -Days to focus on the most recent ones, or check the rest in the Microsoft Entra admin center.") }
     }
     catch {
         $gaps.Add("Sign ins not read (needs Microsoft Entra ID P1 or P2 and AuditLog.Read.All): $($_.Exception.Message)")
@@ -165,36 +166,33 @@ Invoke-SkillMain -ScriptBlock {
     $log = [System.Collections.Generic.List[object]]::new()
     $actionLogPath = $null
     if ($Mode -eq 'Execute') {
-        try {
-            foreach ($p in $plan) {
-                if ($p.Plan -ne 'Do') {
-                    $log.Add((New-ActionLogEntry -Action $p.Step -Target $upn -Result Skipped -Actor "$($ctx.Account)" -Detail $p.Note))
-                    continue
-                }
-                try {
-                    if ($p.Step -eq 'DisableAccount') {
-                        Invoke-WithRetry -What 'Disable account' -ScriptBlock {
-                            Invoke-MgGraphRequest -Method PATCH -Uri (Get-GraphUserUri -Identity $u.id) -Body '{"accountEnabled":false}' -ContentType 'application/json' -OutputType PSObject
-                        } | Out-Null
-                    }
-                    else {
-                        Invoke-WithRetry -What 'Revoke sessions' -ScriptBlock {
-                            Invoke-MgGraphRequest -Method POST -Uri (Get-GraphUserUri -Identity $u.id -Path 'revokeSignInSessions') -OutputType PSObject
-                        } | Out-Null
-                    }
-                    $log.Add((New-ActionLogEntry -Action $p.Step -Target $upn -Result Done -Actor "$($ctx.Account)"))
-                    Write-Diagnostic "$($p.Step): done"
-                }
-                catch {
-                    $msg = $_.Exception.Message
-                    if ((Get-HttpStatusCode -Exception $_.Exception) -eq 403) { $msg = "Permission denied. If $upn holds an admin role, this needs Privileged Authentication Administrator. Raw error: $msg" }
-                    $log.Add((New-ActionLogEntry -Action $p.Step -Target $upn -Result Failed -Actor "$($ctx.Account)" -Detail $msg))
-                    Write-Diagnostic "$($p.Step) failed: $msg"
-                }
+        # Made before the first change, so a run that can't log stops here
+        $actionLogPath = Initialize-ReportFile -Skill 'compromised-account' -Label 'actions' -OutputDirectory $OutputDirectory
+        foreach ($p in $plan) {
+            if ($p.Plan -ne 'Do') {
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action $p.Step -Target $upn -Result Skipped -Actor "$($ctx.Account)" -Detail $p.Note)
+                continue
             }
-        }
-        finally {
-            $actionLogPath = Save-ActionLog -Skill 'compromised-account' -Entries $log.ToArray() -OutputDirectory $OutputDirectory
+            try {
+                if ($p.Step -eq 'DisableAccount') {
+                    Invoke-WithRetry -What 'Disable account' -ScriptBlock {
+                        Invoke-MgGraphRequest -Method PATCH -Uri (Get-GraphUserUri -Identity $u.id) -Body '{"accountEnabled":false}' -ContentType 'application/json' -OutputType PSObject
+                    } | Out-Null
+                }
+                else {
+                    Invoke-WithRetry -What 'Revoke sessions' -ScriptBlock {
+                        Invoke-MgGraphRequest -Method POST -Uri (Get-GraphUserUri -Identity $u.id -Path 'revokeSignInSessions') -OutputType PSObject
+                    } | Out-Null
+                }
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action $p.Step -Target $upn -Result Done -Actor "$($ctx.Account)")
+                Write-Diagnostic "$($p.Step): done"
+            }
+            catch {
+                $msg = $_.Exception.Message
+                if ((Get-HttpStatusCode -Exception $_.Exception) -eq 403) { $msg = "Permission denied. If $upn holds an admin role, this needs Privileged Authentication Administrator. Raw error: $msg" }
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action $p.Step -Target $upn -Result Failed -Actor "$($ctx.Account)" -Detail $msg)
+                Write-Diagnostic "$($p.Step) failed: $msg"
+            }
         }
     }
 

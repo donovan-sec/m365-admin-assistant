@@ -30,6 +30,7 @@ $script:People = @{
 }
 
 if ($script:Flags -contains 'jdoe-disabled') { $script:People['u-jdoe'].accountEnabled = $false }
+if ($script:Flags -contains 'jdoe-guest') { $script:People['u-jdoe'].userType = 'Guest' }
 if ($script:Flags -contains 'jdoe-recreated') { $script:People['u-jdoe'].id = '00000000-0000-0000-0000-0000000000ff' }
 
 function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query, [hashtable]$Headers) {
@@ -87,7 +88,9 @@ function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query, [hasht
         '^/v1\.0/auditLogs/signIns$' {
             if ($filter -notmatch "^userId eq '[0-9a-f-]{36}' and createdDateTime ge $since$") { throw (New-HttpError 400 "Bad Request: filter $filter") }
             if ($script:Flags -contains 'no-p1') { throw (New-HttpError 403 'Forbidden') }
-            return @{ value = @(@{ id = 's1'; createdDateTime = (& $iso -1); appDisplayName = 'Exchange'; clientAppUsed = 'IMAP4'; ipAddress = '203.0.113.9'; location = @{ city = 'X'; countryOrRegion = 'NL' }; status = @{ errorCode = 0; failureReason = 'Other.' }; riskLevelDuringSignIn = 'high'; riskState = 'atRisk'; conditionalAccessStatus = 'notApplied' }) }
+            $page = @{ value = @(@{ id = 's1'; createdDateTime = (& $iso -1); appDisplayName = 'Exchange'; clientAppUsed = 'IMAP4'; ipAddress = '203.0.113.9'; location = @{ city = 'X'; countryOrRegion = 'NL' }; status = @{ errorCode = 0; failureReason = 'Other.' }; riskLevelDuringSignIn = 'high'; riskState = 'atRisk'; conditionalAccessStatus = 'notApplied' }) }
+            if ($script:Flags -contains 'many-signins') { $page.'@odata.nextLink' = 'https://graph.microsoft.com/v1.0/auditLogs/signIns?$skiptoken=x' }
+            return $page
         }
         '^/v1\.0/roleManagement/directory/roleDefinitions$' {
             $defs = @(

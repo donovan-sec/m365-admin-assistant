@@ -75,7 +75,7 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 
 | | Skill | Try asking | Minimum role |
 |---|---|---|---|
-| 🚨 | [`compromised-account`](plugins/m365-admin-assistant/skills/compromised-account/SKILL.md) | "I think jdoe got hacked. What happened, and lock it down" | User Administrator |
+| 🚨 | [`compromised-account`](plugins/m365-admin-assistant/skills/compromised-account/SKILL.md) | "I think jdoe got hacked. What happened, and lock it down" | User Administrator and Global Reader ([inbox rules need more](docs/permissions.md#inbox-rules)) |
 | 🚪 | [`revoke-sessions`](plugins/m365-admin-assistant/skills/revoke-sessions/SKILL.md) | "Sign jdoe out of everything" | Helpdesk Administrator |
 | ⛔ | [`block-sender`](plugins/m365-admin-assistant/skills/block-sender/SKILL.md) | "Block billing@evil.example for 30 days" | Security Operator |
 | 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" | Compliance Search and Search And Purge (Purview) |

@@ -567,24 +567,24 @@ function New-ActionLogEntry {
     }
 }
 
-function Save-ActionLog {
+function Add-ActionLogEntry {
     <#
     .SYNOPSIS
-      Writes a tenant changing run's action log to its own owner-only CSV and returns the path.
-      Returns $null when the run made no attempts, so a preview never leaves an empty log.
+      Records one attempt in the run's log list and, straight away, in its CSV.
+    .DESCRIPTION
+      Create the CSV with Initialize-ReportFile before the first change, so a run that can't log
+      stops while nothing has changed. A row that can't be written goes to stderr and never
+      throws: by then the change has happened, and the caller must not report it as failed.
     #>
     [CmdletBinding()]
-    [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Skill,
-        [AllowEmptyCollection()][AllowNull()][object[]]$Entries = @(),
-        [string]$OutputDirectory
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$Log,
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][object]$Entry
     )
-    $rows = @($Entries | Where-Object { $null -ne $_ })
-    if ($rows.Count -eq 0) { return $null }
-    $path = Initialize-ReportFile -Skill $Skill -Label 'actions' -OutputDirectory $OutputDirectory
-    Export-ReportCsv -Path $path -Records $rows
-    return $path
+    $Log.Add($Entry)
+    try { $Entry | ConvertTo-CsvSafeRecord | Export-Csv -LiteralPath $Path -Encoding utf8 -Append -ErrorAction Stop }
+    catch { Write-Diagnostic "WARNING: couldn't write to the action log ($($_.Exception.Message)). Keep this: $($Entry.Action) $($Entry.Target) $($Entry.Result) $($Entry.Detail)" }
 }
 
 function ConvertTo-InputList {

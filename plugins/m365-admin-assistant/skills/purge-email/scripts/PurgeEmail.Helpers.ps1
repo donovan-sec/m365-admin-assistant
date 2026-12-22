@@ -136,6 +136,32 @@ function Test-SearchReadyToPurge {
     return $null
 }
 
+function Test-JobFailed {
+    <#
+    .SYNOPSIS
+      True for a search or purge status that is final but isn't Completed, so waiting won't help.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][AllowEmptyString()][string]$Status)
+    return [bool]("$Status" -match 'Fail|Partial|Stopped|Error')
+}
+
+function Get-MailboxCountText {
+    <#
+    .SYNOPSIS
+      How many mailboxes a purge touches, hedged when the breakdown doesn't account for every item.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([int]$Items, [AllowEmptyCollection()][object[]]$Mailboxes = @())
+    $mb = @($Mailboxes)
+    if ($mb.Count -eq 0) { return 'an unknown number of mailboxes' }
+    $known = ($mb | Measure-Object -Property ItemCount -Sum).Sum
+    if ($known -lt $Items) { return "at least $($mb.Count) mailboxes" }
+    return "$($mb.Count) mailboxes"
+}
+
 function Get-PurgeChangeList {
     <#
     .SYNOPSIS
@@ -154,6 +180,10 @@ function Get-PurgeChangeList {
     $over = @($mb | Where-Object OverPurgeLimit).Count
     $upTo = 0
     foreach ($m in $mb) { $upTo += [math]::Min([int]$m.ItemCount, $script:PurgeLimitPerMailbox) }
+    # Items the breakdown doesn't account for could all go: never understate
+    $known = ($mb | Measure-Object -Property ItemCount -Sum).Sum
+    if ($known -lt $Items) { $upTo += $Items - $known }
+    $where = Get-MailboxCountText -Items $Items -Mailboxes $mb
     $lines = [System.Collections.Generic.List[string]]::new()
     if ($mb.Count -eq 0) {
         # No per mailbox breakdown: never understate, say the whole count could go
@@ -162,10 +192,10 @@ function Get-PurgeChangeList {
         return , $lines.ToArray()
     }
     if ($PurgeType -eq 'SoftDelete') {
-        $lines.Add("Delete up to $upTo of the $Items messages the search found, from $($mb.Count) mailboxes (soft delete: they move to Recoverable Items, where the users can still restore them until the retention period ends)")
+        $lines.Add("Delete up to $upTo of the $Items messages the search found, from $where (soft delete: they move to Recoverable Items, where the users can still restore them until the retention period ends)")
     }
     else {
-        $lines.Add("Hard delete up to $upTo of the $Items messages the search found, from $($mb.Count) mailboxes (users can't restore them; they're removed for good once the mailbox's deleted item retention period ends)")
+        $lines.Add("Hard delete up to $upTo of the $Items messages the search found, from $where (users can't restore them; they're removed for good once the mailbox's deleted item retention period ends)")
     }
     if ($over) { $lines.Add("$over mailboxes have more than $($script:PurgeLimitPerMailbox) matches. Microsoft removes $($script:PurgeLimitPerMailbox) per mailbox per purge. For the rest, run a new preview after this purge finishes") }
     return , $lines.ToArray()
