@@ -54,7 +54,8 @@
   Modules: Microsoft.Graph.Authentication, ExchangeOnlineManagement
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [Parameter(Mandatory)][string]$User,
@@ -95,7 +96,7 @@ Invoke-SkillMain -ScriptBlock {
     }
     $plan = @(Get-CompromisePlan -User $u -SignedInAccount "$($ctx.Account)")
     $upn = "$($u.userPrincipalName)"
-    $token = Get-ConfirmToken -Skill 'compromised-account' -Parts @("$($ctx.TenantId)", "$($u.id)")
+    $token = Get-ConfirmToken -Skill 'compromised-account' -Parts (@("$($ctx.TenantId)", "$($u.id)") + @($plan | ForEach-Object { "$($_.Step)=$($_.Plan)" }))
     # Check before the evidence reads, so a mismatch fails fast
     if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 

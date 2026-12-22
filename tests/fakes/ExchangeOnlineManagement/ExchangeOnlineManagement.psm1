@@ -5,6 +5,7 @@
 $script:Session = $null
 $script:SearchOnly = $false
 $script:AuditPage = 0
+$script:AuditSession = $null
 $script:Flags = @("$env:M365_FAKE_FLAGS" -split ',' | Where-Object { $_ })
 
 function Write-FakeCall {
@@ -39,6 +40,9 @@ function Search-UnifiedAuditLog {
     [CmdletBinding()] param([datetime]$StartDate, [datetime]$EndDate, [string[]]$UserIds, [string]$RecordType, [string[]]$Operations, [string]$SessionId, [string]$SessionCommand, [int]$ResultSize)
     Write-FakeCall 'Search-UnifiedAuditLog' $PSBoundParameters Exchange
     if ($script:Flags -contains 'audit-empty') { return }
+    # Paging only works when every call reuses one session id
+    if (-not $SessionId -or $SessionCommand -ne 'ReturnLargeSet') { throw 'Paging needs -SessionId and -SessionCommand ReturnLargeSet.' }
+    if ($script:AuditSession -ne $SessionId) { $script:AuditSession = $SessionId; $script:AuditPage = 0 }
     $script:AuditPage++
     $record = { param($n, $op, $err, $agent)
         [pscustomobject]@{ Identity = "id$n"; ResultCount = 3; AuditData = (@{ CreationTime = "2026-12-0$($n)T10:00:00"; Operation = $op; ClientIP = '203.0.113.9'; ErrorNumber = "$err"; ApplicationId = 'app'; ExtendedProperties = @(@{ Name = 'UserAgent'; Value = $agent }); DeviceProperties = @() } | ConvertTo-Json -Depth 5) } }
@@ -66,7 +70,7 @@ if ($script:Flags -notcontains 'no-inboxrule') {
 function Get-HostedOutboundSpamFilterPolicy { [CmdletBinding()] param() Write-FakeCall 'Get-HostedOutboundSpamFilterPolicy' $PSBoundParameters Exchange; [pscustomobject]@{ Name = 'Default'; IsDefault = $true; AutoForwardingMode = 'Automatic' } }
 function Get-RemoteDomain { [CmdletBinding()] param([string]$Identity) Write-FakeCall 'Get-RemoteDomain' $PSBoundParameters Exchange; [pscustomobject]@{ AutoForwardEnabled = $true } }
 if ($script:Flags -notcontains 'no-tabl') {
-    function Get-TenantAllowBlockListItems { [CmdletBinding()] param([string]$ListType) Write-FakeCall 'Get-TenantAllowBlockListItems' $PSBoundParameters Exchange; [pscustomobject]@{ Value = 'already@evil.example'; Action = 'Block'; ExpirationDate = [datetime]::UtcNow.AddDays(5) } }
+    function Get-TenantAllowBlockListItems { [CmdletBinding()] param([string]$ListType) Write-FakeCall 'Get-TenantAllowBlockListItems' $PSBoundParameters Exchange; if ($script:Flags -contains 'block-expired') { return }; [pscustomobject]@{ Value = 'already@evil.example'; Action = 'Block'; ExpirationDate = [datetime]::UtcNow.AddDays(5) } }
     function New-TenantAllowBlockListItems {
         [CmdletBinding()] param([string]$ListType, [switch]$Block, [string[]]$Entries, [string]$Notes, [datetime]$ExpirationDate, [switch]$NoExpiration)
         Write-FakeCall 'New-TenantAllowBlockListItems' $PSBoundParameters Exchange

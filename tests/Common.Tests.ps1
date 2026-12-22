@@ -1,10 +1,8 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'lib' 'M365Admin.Common.ps1')
 
-    # CI has no Graph module, and Pester can only mock a command that exists
-    if (-not (Get-Command Invoke-MgGraphRequest -ErrorAction SilentlyContinue)) {
-        function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType, $Body, $Headers) }
-    }
+    # Pester can only mock a command that exists. Always a stub, so the real Graph module never loads
+    function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType, $Body, $Headers) }
 
     # A fake HTTP failure shaped like the ones Graph and Exchange throw
     function New-HttpError {

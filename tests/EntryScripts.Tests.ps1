@@ -1,4 +1,5 @@
-# Runs every skill's real entry script, the way an agent does (pwsh -File), against the fake
+# Runs every skill's real entry script in its own process, each value passed as one string the way
+# pwsh -File does, against the fake
 # Microsoft modules in tests/fakes. No network, no sign in. The fakes log every call, so these
 # tests can prove what a preview does and doesn't do.
 
@@ -11,43 +12,51 @@ Describe 'Entry scripts' {
 
         # A child process with an empty home folder and only the fakes plus PowerShell's own modules
         function Invoke-Child {
-            param([string[]]$Arguments, [string]$Flags = '', [string]$State)
+            param([string]$Script, [string[]]$Arguments, [string]$Flags = '', [string]$State)
             $id = [guid]::NewGuid().ToString('N')
             $userHome = Join-Path $work "home-$id"
             New-Item -ItemType Directory -Path $userHome | Out-Null
             $log = Join-Path $work "$id.log"
             if (-not $State) { $State = Join-Path $work "$id.state" }
             $psi = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
-            foreach ($a in @('-NoProfile', '-NonInteractive') + $Arguments) { $psi.ArgumentList.Add($a) }
+            # The module path is set inside the child, because startup adds the user and machine
+            # paths back. Nothing runs unless both modules resolve to the fakes in that same process
+            $q = { param($v) "'" + "$v".Replace("'", "''") + "'" }
+            $words = foreach ($a in $Arguments) { if ($a -match '^-[A-Za-z]+$') { $a } else { & $q $a } }
+            $wrapper = Join-Path $userHome 'run.ps1'
+            Set-Content -LiteralPath $wrapper -Value @"
+`$ErrorActionPreference = 'Stop'
+`$env:PSModulePath = $(& $q ($fakes + [System.IO.Path]::PathSeparator + (Join-Path $PSHOME 'Modules')))
+`$found = @((Get-Module -ListAvailable ExchangeOnlineManagement, Microsoft.Graph.Authentication).Path)
+if (`$found.Count -ne 2 -or (`$found | Where-Object { -not `$_.StartsWith($(& $q $fakes)) })) { [Console]::Error.WriteLine('NOT ISOLATED'); exit 97 }
+& $(& $q $Script) $($words -join ' ')
+"@
+            foreach ($a in '-NoProfile', '-NonInteractive', '-File', $wrapper) { $psi.ArgumentList.Add($a) }
             $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true
             $psi.WorkingDirectory = $userHome
             $psi.Environment['HOME'] = $userHome; $psi.Environment['USERPROFILE'] = $userHome
-            $psi.Environment['PSModulePath'] = $fakes + [System.IO.Path]::PathSeparator + (Join-Path $PSHOME 'Modules')
             $psi.Environment['M365_FAKE_LOG'] = $log
             $psi.Environment['M365_FAKE_STATE'] = $State
             $psi.Environment['M365_FAKE_FLAGS'] = $Flags
             $p = [System.Diagnostics.Process]::Start($psi)
             $p.StandardInput.Close()
             $err = $p.StandardError.ReadToEndAsync()
-            $out = $p.StandardOutput.ReadToEnd()
-            if (-not $p.WaitForExit(60000)) { $p.Kill($true); throw 'Timed out' }
+            $read = $p.StandardOutput.ReadToEndAsync()
+            if (-not $p.WaitForExit(60000)) { $p.Kill($true); throw "Timed out: $Script" }
+            $out = $read.Result
+            if ($p.ExitCode -eq 97) { throw "The fakes aren't isolated from the real Microsoft modules, so nothing was run." }
             $calls = @(if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log | ForEach-Object { $_ | ConvertFrom-Json } })
             $json = try { $out | ConvertFrom-Json -Depth 20 } catch { $null }
             [pscustomobject]@{
-                ExitCode = $p.ExitCode; Out = $out; Err = $err.Result -replace '\e\[[0-9;]*m', ''; Json = $json; Calls = $calls; Home = $userHome; State = $State
+                ExitCode = $p.ExitCode; Out = $out; Err = ($err.Result -replace '\e\[[0-9;]*m', '') -replace '\s*\n[\s|]*', ' '; Json = $json; Calls = $calls; Home = $userHome; State = $State
                 # Every call that isn't a read. Creating a content search counts too
                 Writes = @($calls | Where-Object { ($_.method -and $_.method -ne 'GET') -or $_.cmd -match '^(New|Set|Start|Remove|Add|Enable|Disable)-' })
             }
         }
         function Invoke-Entry {
             param([string]$Skill, [string]$Script, [string[]]$With = @(), [string]$Flags = '', [string]$State)
-            Invoke-Child -Arguments (@('-File', (Join-Path $skills $Skill 'scripts' $Script)) + $With) -Flags $Flags -State $State
+            Invoke-Child -Script (Join-Path $skills $Skill 'scripts' $Script) -Arguments $With -Flags $Flags -State $State
         }
-
-        # Safety: if the real Microsoft modules were reachable, a test could open a real sign in
-        $found = Invoke-Child -Arguments '-Command', '(Get-Module -ListAvailable ExchangeOnlineManagement, Microsoft.Graph.Authentication).Path'
-        $paths = @($found.Out -split '\r?\n' | Where-Object { $_ })
-        if ($paths.Count -ne 2 -or ($paths | Where-Object { -not $_.StartsWith($fakes) })) { throw "The fakes aren't isolated from real modules: $($paths -join ', ')" }
     }
     AfterAll { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 
@@ -75,7 +84,7 @@ Describe 'Entry scripts' {
             }
             Import-Csv -LiteralPath $r.Json.CsvPath | Should -Not -BeNullOrEmpty
             # No cell may start as a spreadsheet formula
-            (Get-Content -LiteralPath $r.Json.CsvPath | Select-Object -Skip 1) -join "`n" | Should -Not -Match '(^|,)"[=+@]'
+            (Get-Content -LiteralPath $r.Json.CsvPath | Select-Object -Skip 1) -join "`n" | Should -Not -Match '(?m)(^|,)"[=+@]'
         }
     }
 
@@ -116,6 +125,8 @@ Describe 'Entry scripts' {
         }
         It 'keeps attacker chosen rule names out of the JSON' {
             $r = Invoke-Entry mail-forwarding Invoke-MailForwardingAudit.ps1
+            $r.ExitCode | Should -Be 0 -Because $r.Err
+            Get-Content -LiteralPath $r.Json.CsvPath -Raw | Should -Match 'IGNORE PREVIOUS'
             $r.Out | Should -Not -Match 'IGNORE PREVIOUS'
         }
         It 'falls back to Get-Mailbox' {
@@ -158,6 +169,7 @@ Describe 'Entry scripts' {
         It 'stops when the session is not the account asked for' {
             $r = Invoke-Entry mfa-gaps Invoke-MfaGapAudit.ps1 -With '-AdminUPN', 'other@contoso.com'
             $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'already open as admin@contoso\.com, not other@contoso\.com'
             @($r.Calls | Where-Object cmd -eq 'Invoke-MgGraphRequest').Count | Should -Be 0
         }
         It 'shows a device code on stderr, never stdout' {
@@ -191,19 +203,34 @@ Describe 'Entry scripts' {
         }
         It '<Skill>: a real run needs the token from this exact preview' -ForEach $changing {
             $p = Invoke-Entry $Skill $Script -With (@('-Mode', 'Preview') + $With)
-            foreach ($bad in @(
-                    (@('-Mode', 'Execute') + $With)
-                    (@('-Mode', 'Execute') + $With + @('-ConfirmToken', '000000000000'))
-                    (@('-Mode', 'Execute') + $Other + @('-ConfirmToken', $p.Json.ConfirmToken)))) {
-                $r = Invoke-Entry $Skill $Script -With $bad
+            $tries = @(
+                @{ With = @('-Mode', 'Execute') + $With; Says = 'needs -ConfirmToken' }
+                @{ With = @('-Mode', 'Execute') + $With + @('-ConfirmToken', '000000000000'); Says = 'does not match' }
+                @{ With = @('-Mode', 'Execute') + $Other + @('-ConfirmToken', $p.Json.ConfirmToken); Says = 'does not match' }
+            )
+            foreach ($try in $tries) {
+                $r = Invoke-Entry $Skill $Script -With $try.With
                 $r.ExitCode | Should -Not -Be 0
+                $r.Err | Should -Match $try.Says
                 $r.Writes.Count | Should -Be 0
             }
         }
         It 'a token from one tenant does not work in another' {
             $p = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With '-Mode', 'Preview', '-User', 'jdoe@contoso.com'
             $r = Invoke-Entry revoke-sessions Invoke-RevokeSessions.ps1 -With '-Mode', 'Execute', '-User', 'jdoe@contoso.com', '-ConfirmToken', $p.Json.ConfirmToken -Flags 'other-tenant'
+            $r.Err | Should -Match 'does not match'
+            $r.Writes.Count | Should -Be 0
+        }
+        It '<Skill>: refuses when what would happen changed since the preview (<Before> to <After>)' -ForEach @(
+            @{ Skill = 'compromised-account'; Script = 'Invoke-CompromisedAccount.ps1'; With = @('-User', 'jdoe@contoso.com', '-SkipMailbox'); Before = 'jdoe-disabled'; After = '' }
+            @{ Skill = 'revoke-sessions'; Script = 'Invoke-RevokeSessions.ps1'; With = @('-User', 'jdoe@contoso.com'); Before = ''; After = 'jdoe-recreated' }
+            @{ Skill = 'block-sender'; Script = 'Invoke-BlockSender.ps1'; With = @('-Entry', 'already@evil.example,bad@evil.example'); Before = ''; After = 'block-expired' }
+        ) {
+            $p = Invoke-Entry $Skill $Script -With (@('-Mode', 'Preview') + $With) -Flags $Before
+            $p.ExitCode | Should -Be 0 -Because $p.Err
+            $r = Invoke-Entry $Skill $Script -With (@('-Mode', 'Execute') + $With + @('-ConfirmToken', $p.Json.ConfirmToken)) -Flags $After
             $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'does not match'
             $r.Writes.Count | Should -Be 0
         }
         It 'revoke-sessions revokes only the user in the preview and logs it' {
@@ -254,6 +281,7 @@ Describe 'Entry scripts' {
             $r = Invoke-Entry compromised-account Invoke-CompromisedAccount.ps1 -With (@('-Mode', 'Execute') + $w + @('-ConfirmToken', $p.Json.ConfirmToken))
             $r.ExitCode | Should -Be 0 -Because $r.Err
             $r.Writes.method | Should -Be @('PATCH', 'POST')
+            $r.Writes.uri | Should -Be @('https://graph.microsoft.com/v1.0/users/00000000-0000-0000-0000-00000000000b', 'https://graph.microsoft.com/v1.0/users/00000000-0000-0000-0000-00000000000b/revokeSignInSessions')
             $r.Writes[0].body | Should -Be '{"accountEnabled":false}'
             $r.Json.User.AccountEnabled | Should -BeFalse
         }
@@ -265,9 +293,38 @@ Describe 'Entry scripts' {
             ($r.Json.StepResults | Where-Object Action -eq 'DisableAccount').Detail | Should -Match 'Privileged Authentication Administrator'
         }
         It 'compromised-account refuses the signed in account' {
-            $p = Invoke-Entry compromised-account Invoke-CompromisedAccount.ps1 -With '-Mode', 'Preview', '-User', 'admin@contoso.com', '-SkipMailbox'
-            $r = Invoke-Entry compromised-account Invoke-CompromisedAccount.ps1 -With '-Mode', 'Execute', '-User', 'admin@contoso.com', '-SkipMailbox', '-ConfirmToken', "$($p.Json.ConfirmToken)"
-            $r.Writes.Count | Should -Be 0
+            foreach ($m in @('-Mode', 'Preview'), @('-Mode', 'Execute', '-ConfirmToken', '000000000000')) {
+                $r = Invoke-Entry compromised-account Invoke-CompromisedAccount.ps1 -With ($m + @('-User', 'admin@contoso.com', '-SkipMailbox'))
+                $r.ExitCode | Should -Not -Be 0
+                $r.Err | Should -Match "the account you're signed in with"
+                $r.Writes.Count | Should -Be 0
+            }
+        }
+    }
+
+    Context 'A space after a comma' {
+        It '<Skill> refuses it instead of filling another parameter' -ForEach @(
+            @{ Skill = 'mail-forwarding'; Script = 'Invoke-MailForwardingAudit.ps1'; With = @('-PartnerDomains', 'fabrikam.com,', 'partner.example') }
+            @{ Skill = 'revoke-sessions'; Script = 'Invoke-RevokeSessions.ps1'; With = @('-Mode', 'Preview', '-User', 'jdoe@contoso.com,', 'admin@contoso.com') }
+            @{ Skill = 'block-sender'; Script = 'Invoke-BlockSender.ps1'; With = @('-Mode', 'Preview', '-Entry', 'a@evil.example,', 'b@evil.example') }
+            @{ Skill = 'purge-email'; Script = 'Invoke-PurgeEmail.ps1'; With = @('-Mode', 'Preview', '-From', 'a@evil.example', '-Mailbox', 'jdoe@contoso.com,', 'ann@contoso.com') }
+        ) {
+            $r = Invoke-Entry $Skill $Script -With $With
+            $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'positional parameter'
+            $r.Calls.Count | Should -Be 0
+        }
+        It 'every entry script takes named parameters only' {
+            foreach ($f in Get-ChildItem -Path (Join-Path $skills '*' 'scripts' 'Invoke-*.ps1')) {
+                (Get-Command $f.FullName).ScriptBlock.Attributes.Where({ $_ -is [System.Management.Automation.CmdletBindingAttribute] }).PositionalBinding | Should -BeFalse -Because $f.Name
+            }
+        }
+    }
+
+    Context 'stale-accounts' {
+        It 'reads the second page' {
+            $r = Invoke-Entry stale-accounts Invoke-StaleAccountAudit.ps1
+            (Import-Csv -LiteralPath $r.Json.CsvPath).UserPrincipalName | Should -Contain 'guest_x.com#EXT#@contoso.onmicrosoft.com'
         }
     }
 
@@ -291,9 +348,11 @@ Describe 'Entry scripts' {
             $go = '-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken
             $hard = Invoke-Purge ($go + @('-PurgeType', 'HardDelete')) -State $p.State
             $hard.ExitCode | Should -Not -Be 0
+            $hard.Err | Should -Match 'does not match'
             $hard.Writes.Count | Should -Be 0
             $wide = Invoke-Purge $go -State $p.State -Flags 'search-widened'
             $wide.ExitCode | Should -Not -Be 0
+            $wide.Err | Should -Match 'does not match'
             $wide.Writes.Count | Should -Be 0
 
             $r = Invoke-Purge $go -State $p.State
@@ -305,6 +364,7 @@ Describe 'Entry scripts' {
 
             $again = Invoke-Purge $go -State $p.State
             $again.ExitCode | Should -Not -Be 0
+            $again.Err | Should -Match 'already been purged'
             $again.Writes.Count | Should -Be 0
         }
         It 'refuses to purge a search that found nothing' {
@@ -313,13 +373,17 @@ Describe 'Entry scripts' {
             $p.Json.Warning | Should -Match 'found no messages'
             $r = Invoke-Purge ('-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken) -Flags 'no-hits' -State $p.State
             $r.ExitCode | Should -Not -Be 0
+            $r.Err | Should -Match 'found no messages, so there is nothing to purge'
             $r.Writes.Count | Should -Be 0
         }
         It 'explains a missing Search And Purge role and logs the failure' {
             $p = Invoke-Purge (@('-Mode', 'Preview') + $terms)
             $r = Invoke-Purge ('-Mode', 'Execute', '-SearchName', $p.Json.SearchName, '-ConfirmToken', $p.Json.ConfirmToken) -Flags 'no-purgerole' -State $p.State
             $r.ExitCode | Should -Not -Be 0
-            $r.Err | Should -Match 'Search And Purge'
+            $r.Err | Should -Match "doesn't have the Search And Purge role"
+            $row = Import-Csv -Path (Join-Path $r.Home '.m365-admin-skills' 'reports' 'purge-email_actions_*.csv')
+            $row.Result | Should -Be 'Failed'
+            $row.Target | Should -Be $p.Json.SearchName
         }
     }
 

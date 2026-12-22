@@ -28,7 +28,8 @@
   Least privileged role: Global Reader. Module: Microsoft.Graph.Authentication
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$OutputDirectory,
     [string]$AdminUPN,

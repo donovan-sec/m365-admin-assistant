@@ -64,7 +64,7 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 | | Skill | Try asking | Minimum role |
 |---|---|---|---|
 | 🔑 | [`login-audit`](plugins/m365-admin-assistant/skills/login-audit/SKILL.md) | "Show me failed logins for jdoe@contoso.com over 180 days" | View-Only Audit Logs |
-| 📬 | [`mail-forwarding`](plugins/m365-admin-assistant/skills/mail-forwarding/SKILL.md) | "Is anyone forwarding mail outside the company?" | Global Reader |
+| 📬 | [`mail-forwarding`](plugins/m365-admin-assistant/skills/mail-forwarding/SKILL.md) | "Is anyone forwarding mail outside the company?" | Global Reader ([inbox rules need more](docs/permissions.md#inbox-rules)) |
 | 👑 | [`privileged-roles`](plugins/m365-admin-assistant/skills/privileged-roles/SKILL.md) | "Who are all our admins, including PIM eligible ones?" | Global Reader |
 | 💤 | [`stale-accounts`](plugins/m365-admin-assistant/skills/stale-accounts/SKILL.md) | "Which accounts haven't signed in for 90 days?" | Reports Reader |
 | 🛡️ | [`mfa-gaps`](plugins/m365-admin-assistant/skills/mfa-gaps/SKILL.md) | "Who has no MFA, and which admins rely on SMS?" | Reports Reader |
@@ -78,7 +78,7 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 | 🚨 | [`compromised-account`](plugins/m365-admin-assistant/skills/compromised-account/SKILL.md) | "I think jdoe got hacked. What happened, and lock it down" | User Administrator |
 | 🚪 | [`revoke-sessions`](plugins/m365-admin-assistant/skills/revoke-sessions/SKILL.md) | "Sign jdoe out of everything" | Helpdesk Administrator |
 | ⛔ | [`block-sender`](plugins/m365-admin-assistant/skills/block-sender/SKILL.md) | "Block billing@evil.example for 30 days" | Security Operator |
-| 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" | Search And Purge (Purview) |
+| 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" | Compliance Search and Search And Purge (Purview) |
 
 These four always run a preview first, tell you exactly what will change, and wait for your yes. Then they log every action to a private CSV.
 
@@ -115,7 +115,7 @@ This is admin tooling, so it's built the way I'd want to see it in a security re
 - ✅ **Nothing changes without your yes.** Seven skills only read. The four incident response skills warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. [How it works](docs/permissions.md#skills-that-change-the-tenant).
 - ✅ **Least privilege.** Each skill asks for the smallest role that works. None needs Global Admin.
 - ✅ **No secrets.** Interactive sign in only. No passwords or tokens in the repo or the chat, and Gitleaks scans every push.
-- ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` with owner only permissions, never into the project you have open.
+- ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` by default, outside the project you have open. On macOS and Linux only your account can read them.
 - ✅ **Injection aware.** Tenant data like rule names and user agents is treated as untrusted input, not instructions.
 - ✅ **Tested.** PSScriptAnalyzer, 350+ Pester tests, including end to end runs of every script against a simulated tenant, and `claude plugin validate` run in CI on every push.
 

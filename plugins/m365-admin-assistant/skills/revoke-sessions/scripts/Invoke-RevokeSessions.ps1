@@ -43,7 +43,8 @@
   Module: Microsoft.Graph.Authentication
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [Parameter(Mandatory)][string[]]$User,
@@ -70,8 +71,6 @@ Invoke-SkillMain -ScriptBlock {
     $scopes = @('User.Read.All')
     if ($Mode -eq 'Execute') { $scopes += 'User.RevokeSessions.All' }
     $ctx = Connect-GraphSession -Scopes $scopes -AdminUPN $AdminUPN -UseDeviceCode:$UseDeviceCode
-    $token = Get-ConfirmToken -Skill 'revoke-sessions' -Parts (@("$($ctx.TenantId)") + @($requested | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object))
-    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 2. Look up every user and decide what to do
     $plans = foreach ($r in $requested) {
@@ -87,6 +86,9 @@ Invoke-SkillMain -ScriptBlock {
         Get-RevokePlan -Requested $r -User $u -SignedInAccount "$($ctx.Account)"
     }
     $plans = @($plans)
+    # The token covers what happens to each account, so a change since the preview needs a new one
+    $token = Get-ConfirmToken -Skill 'revoke-sessions' -Parts (@("$($ctx.TenantId)") + @($plans | ForEach-Object { "$($_.Requested)|$($_.Id)|$($_.Plan)".ToLowerInvariant() } | Sort-Object))
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 3. Revoke, only in Execute mode
     $log = [System.Collections.Generic.List[object]]::new()

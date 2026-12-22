@@ -52,7 +52,8 @@
   Module: ExchangeOnlineManagement
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [Parameter(Mandatory)][string[]]$Entry,
@@ -79,8 +80,6 @@ Invoke-SkillMain -ScriptBlock {
     # 1. Sign in
     $session = Connect-ExoSession -AdminUPN $AdminUPN
     $expiry = if ($NoExpiration) { 'noexpiry' } else { "days=$Days" }
-    $token = Get-ConfirmToken -Skill 'block-sender' -Parts (@($session.TenantId, $expiry, "reason=$Reason") + @($entries | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object))
-    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 2. The tenant's own domains and the sender entries already in the list
     $accepted = @(Invoke-WithRetry -What 'Get-AcceptedDomain' -ScriptBlock { Get-AcceptedDomain -ErrorAction Stop } | ForEach-Object { "$($_.DomainName)" })
@@ -92,6 +91,9 @@ Invoke-SkillMain -ScriptBlock {
 
     # 3. Decide what to do with each entry
     $plans = @(foreach ($e in $entries) { Get-BlockPlan -Entry $e -AcceptedDomains $accepted -Existing $existing })
+    # The token covers what happens to each entry, so a change since the preview needs a new one
+    $token = Get-ConfirmToken -Skill 'block-sender' -Parts (@($session.TenantId, $expiry, "reason=$Reason") + @($plans | ForEach-Object { "$($_.Entry)|$($_.Plan)" } | Sort-Object))
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 4. Block, only in Execute mode
     $log = [System.Collections.Generic.List[object]]::new()

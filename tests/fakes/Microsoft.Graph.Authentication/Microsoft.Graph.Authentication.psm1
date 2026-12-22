@@ -29,7 +29,12 @@ $script:People = @{
     'u-guest' = @{ id = '00000000-0000-0000-0000-00000000000c'; displayName = 'Guest'; userPrincipalName = 'guest_x.com#EXT#@contoso.onmicrosoft.com'; userType = 'Guest'; accountEnabled = $true; onPremisesSyncEnabled = $null; lastPasswordChangeDateTime = $null }
 }
 
-function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query) {
+if ($script:Flags -contains 'jdoe-disabled') { $script:People['u-jdoe'].accountEnabled = $false }
+if ($script:Flags -contains 'jdoe-recreated') { $script:People['u-jdoe'].id = '00000000-0000-0000-0000-0000000000ff' }
+
+function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query, [hashtable]$Headers) {
+    $filter = if ($Query -match '[?&]\$filter=([^&]+)') { [uri]::UnescapeDataString($Matches[1]) } else { '' }
+    $since = "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
     $iso = { param($days) [datetime]::UtcNow.AddDays($days).ToString('yyyy-MM-ddTHH:mm:ssZ') }
     $user = { param($id, $odata) $h = $script:People[$id].Clone(); if ($odata) { $h['@odata.type'] = '#microsoft.graph.user' }; $h }
     $ga = 'role-ga'; $er = 'role-reader'
@@ -42,7 +47,8 @@ function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query) {
         if ($Method -eq 'POST' -and $sub -eq 'revokeSignInSessions') { return @{ value = $true } }
         if ($Method -eq 'GET' -and $sub -eq 'authentication/methods') {
             return @{ value = @(
-                @{ '@odata.type' = '#microsoft.graph.passwordAuthenticationMethod'; id = 'm1'; createdDateTime = (& $iso -900) }
+                @{ '@odata.type' = '#microsoft.graph.passwordAuthenticationMethod'; id = 'm1'; createdDateTime = $null }   # Graph leaves this empty for passwords
+                @{ '@odata.type' = '#microsoft.graph.phoneAuthenticationMethod'; id = 'm3'; phoneNumber = '+1 5555550100' }
                 @{ '@odata.type' = '#microsoft.graph.microsoftAuthenticatorAuthenticationMethod'; id = 'm2'; displayName = 'attacker phone'; createdDateTime = (& $iso -1) }) }
         }
         if ($Method -eq 'GET' -and -not $sub) { return $hit }
@@ -75,9 +81,11 @@ function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query) {
                 @{ id = 'z'; userPrincipalName = 'old@contoso.com'; userDisplayName = 'Z'; riskLevel = 'none'; riskState = 'remediated'; riskDetail = 'userPerformedSecuredPasswordReset'; riskLastUpdatedDateTime = (& $iso -20); isDeleted = $false }) }
         }
         '^/v1\.0/identityProtection/riskDetections$' {
+            if ($filter -notmatch "^detectedDateTime ge $since$") { throw (New-HttpError 400 "Bad Request: filter $filter") }
             return @{ value = @(@{ id = 'd1'; userId = 'b'; userPrincipalName = 'jdoe@contoso.com'; riskEventType = 'unfamiliarFeatures'; riskLevel = 'high'; ipAddress = '203.0.113.9'; detectedDateTime = (& $iso -1); location = @{ city = 'X'; countryOrRegion = 'NL' } }) }
         }
         '^/v1\.0/auditLogs/signIns$' {
+            if ($filter -notmatch "^userId eq '[0-9a-f-]{36}' and createdDateTime ge $since$") { throw (New-HttpError 400 "Bad Request: filter $filter") }
             if ($script:Flags -contains 'no-p1') { throw (New-HttpError 403 'Forbidden') }
             return @{ value = @(@{ id = 's1'; createdDateTime = (& $iso -1); appDisplayName = 'Exchange'; clientAppUsed = 'IMAP4'; ipAddress = '203.0.113.9'; location = @{ city = 'X'; countryOrRegion = 'NL' }; status = @{ errorCode = 0; failureReason = 'Other.' }; riskLevelDuringSignIn = 'high'; riskState = 'atRisk'; conditionalAccessStatus = 'notApplied' }) }
         }
@@ -99,7 +107,10 @@ function Get-FakeResponse([string]$Method, [string]$Path, [string]$Query) {
             return @{ value = @(@{ id = 'e1'; roleDefinitionId = $ga; principalId = 'y'; directoryScopeId = '/'; principal = (& $user 'u-jdoe' $true) }) }
         }
         '^/v1\.0/roleManagement/directory/roleAssignmentScheduleInstances$' { return @{ value = @() } }
-        '^/v1\.0/groups/g1/transitiveMembers/microsoft\.graph\.user$' { return @{ value = @((& $user 'u-jdoe')) } }
+        '^/v1\.0/groups/g1/transitiveMembers/microsoft\.graph\.user$' {
+            # The cast to users is an advanced query
+            if (-not $Headers -or $Headers['ConsistencyLevel'] -ne 'eventual' -or $Query -notmatch '\$count=true') { throw (New-HttpError 400 'Bad Request: advanced query') }
+            return @{ value = @((& $user 'u-jdoe')) } }
         '^/v1\.0/groups$' { return @{ value = @(@{ id = 'g1' }) } }
     }
     throw (New-HttpError 404 "Not Found: $Path")
@@ -111,7 +122,7 @@ function Invoke-MgGraphRequest {
     if (-not $script:Context) { throw 'Authentication needed. Please call Connect-MgGraph.' }
     Write-FakeLog @{ svc = 'graph'; cmd = 'Invoke-MgGraphRequest'; method = $Method; uri = $Uri; body = $Body }
     $u = [uri]$Uri
-    $response = Get-FakeResponse -Method $Method -Path $u.AbsolutePath -Query $u.Query
+    $response = Get-FakeResponse -Method $Method -Path $u.AbsolutePath -Query $u.Query -Headers $Headers
     # Same trip through JSON as the real cmdlet, so dates and nulls arrive in the real types
     if ($null -ne $response) { $response | ConvertTo-Json -Depth 10 | ConvertFrom-Json }
 }
