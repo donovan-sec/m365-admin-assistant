@@ -23,7 +23,7 @@
   is much faster, and it runs with Global Reader alone.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional admin account for the interactive Exchange Online sign in.
@@ -35,7 +35,8 @@
   Module: ExchangeOnlineManagement 3.x
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string[]]$PartnerDomains = @(),
     [switch]$SkipInboxRules,
@@ -48,6 +49,9 @@ $ErrorActionPreference = 'Stop'
 
 # Only the JSON summary reaches stdout; warnings and host output go to stderr
 Invoke-SkillMain -ScriptBlock {
+    # pwsh -File passes "a.com,b.com" as one string
+    $PartnerDomains = ConvertTo-InputList -Value $PartnerDomains
+
     # 1. Sign in (interactive or existing session only, never stored secrets)
     $exo = Connect-ExoSession -AdminUPN $AdminUPN
 
@@ -131,18 +135,25 @@ Invoke-SkillMain -ScriptBlock {
 
     # 4. Org controls. Context only, so a failure here mustn't lose the mailbox results
     $policies = @()
+    $unread = [System.Collections.Generic.List[string]]::new()
     try {
         $policies = @(Invoke-WithRetry -What 'Get-HostedOutboundSpamFilterPolicy' -ScriptBlock { Get-HostedOutboundSpamFilterPolicy -ErrorAction Stop } |
             Select-Object Name, IsDefault, AutoForwardingMode)
     }
-    catch { Write-Diagnostic "Outbound spam policy lookup failed, continuing without it: $($_.Exception.Message)" }
+    catch {
+        $unread.Add('the outbound spam policies')
+        Write-Diagnostic "Outbound spam policy lookup failed, continuing without it: $($_.Exception.Message)"
+    }
 
     $remoteDomainAutoForward = $null
     try {
         $rd = Invoke-WithRetry -What 'Get-RemoteDomain' -ScriptBlock { Get-RemoteDomain -Identity Default -ErrorAction Stop }
         $remoteDomainAutoForward = [bool]$rd.AutoForwardEnabled
     }
-    catch { Write-Diagnostic "Default remote domain lookup failed, continuing without it: $($_.Exception.Message)" }
+    catch {
+        $unread.Add('the default remote domain')
+        Write-Diagnostic "Default remote domain lookup failed, continuing without it: $($_.Exception.Message)"
+    }
 
     # 5. Who receives each forward, then write the CSV and the summary
     $all = @($findings | Add-ForwardingTargetState -StateByAddress $stateByAddress)
@@ -155,6 +166,10 @@ Invoke-SkillMain -ScriptBlock {
     if ($rulesUnavailable) {
         $summary.Complete = $false
         $summary.Warning = "This account can't run Get-InboxRule, so inbox rules were not checked. Global Reader and View-Only Organization Management can't run it; see https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md for a least privilege role, or re-run with -SkipInboxRules to make the skip explicit."
+    }
+    if ($unread.Count) {
+        $summary.Complete = $false
+        $summary.Warning = "$($summary.Warning) Couldn't read $($unread -join ' or '), so the organization's external forwarding controls are only partly known.".Trim()
     }
     $summary | Add-Member -NotePropertyName SignedInAs -NotePropertyValue $exo.Account
     $summary | Add-Member -NotePropertyName TenantId -NotePropertyValue $exo.TenantId

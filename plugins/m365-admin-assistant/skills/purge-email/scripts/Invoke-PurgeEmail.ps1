@@ -49,10 +49,10 @@
 
 .PARAMETER ConfirmToken
   Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
-  search's query or result count, or the purge type differ from the preview.
+  search's query, mailboxes or counts, or the purge type differ from the preview.
 
 .PARAMETER OutputDirectory
-  Where reports are written. Default ~/.m365-admin-skills/reports (owner only).
+  Where reports are written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to
@@ -64,7 +64,8 @@
   (Purview role groups Organization Management or Data Investigator) to delete.
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [string]$From,
@@ -117,7 +118,7 @@ Invoke-SkillMain -ScriptBlock {
         $deadline = [datetime]::UtcNow.AddMinutes($WaitMinutes)
         do {
             $item = & $Read
-            if ("$($item.Status)" -eq 'Completed') { return $item }
+            if ("$($item.Status)" -eq 'Completed' -or (Test-JobFailed -Status "$($item.Status)")) { return $item }
             Write-Diagnostic "$What status: $($item.Status). Waiting..."
             Start-Sleep -Seconds $PollSeconds
         } while ([datetime]::UtcNow -lt $deadline)
@@ -150,7 +151,7 @@ Invoke-SkillMain -ScriptBlock {
     $query = Format-UntrustedText -Value $rawQuery -MaxLength 300
     $token = $null
     if ("$($search.Status)" -eq 'Completed') {
-        $token = Get-ConfirmToken -Skill 'purge-email' -Parts @($session.TenantId, $name, $rawQuery, "$items", $PurgeType, "$($search.JobEndTime)")
+        $token = Get-ConfirmToken -Skill 'purge-email' -Parts (@($session.TenantId, $name, $rawQuery, "$items", $PurgeType, "$($search.JobEndTime)") + @($search.ExchangeLocation | ForEach-Object { "in=$_" } | Sort-Object) + @($hits | ForEach-Object { "$($_.Mailbox)=$($_.ItemCount)" } | Sort-Object))
     }
     $actionName = "$($name)_Purge"
     $readAction = {
@@ -171,36 +172,36 @@ Invoke-SkillMain -ScriptBlock {
         if (& $readAction) {
             throw "Nothing was changed: $name has already been purged once. For anything left over, run a new preview."
         }
+        # Made before the first change, so a run that can't log stops here
+        $actionLogPath = Initialize-ReportFile -Skill 'purge-email' -Label 'actions' -OutputDirectory $OutputDirectory
         try {
-            try {
-                # Not retried: a second purge action on the same search must never be sent by accident
-                New-ComplianceSearchAction -SearchName $name -Purge -PurgeType $PurgeType -Confirm:$false -ErrorAction Stop | Out-Null
-            }
-            catch {
-                $msg = $_.Exception.Message
-                if ($msg -match "parameter name 'Purge'") {
-                    $msg = "This account doesn't have the Search And Purge role. Add it to a Purview role group that has it, such as Organization Management or Data Investigator. Raw error: $msg"
-                }
-                $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Failed -Actor $session.Account -Detail $msg))
-                throw $msg
-            }
-            # From here the purge is running, whatever happens while we wait on it
-            $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Started -Actor $session.Account -Detail "Query: $query. Items found: $items."))
-            Write-Diagnostic "Purge started on $name ($PurgeType)"
-            try {
-                $purge = & $waitFor $readAction 'Purge'
-                $purgeStatus = if ($purge) { "$($purge.Status)" } else { 'Unknown' }
-            }
-            catch {
-                $purgeStatus = 'Unknown'
-                Write-Diagnostic "Couldn't read the purge status: $($_.Exception.Message)"
-            }
-            if ($purgeStatus -eq 'Completed') {
-                $log.Add((New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Done -Actor $session.Account -Detail (Format-UntrustedText -Value $purge.Results -MaxLength 400)))
-            }
+            # Not retried: a second purge action on the same search must never be sent by accident
+            New-ComplianceSearchAction -SearchName $name -Purge -PurgeType $PurgeType -Confirm:$false -ErrorAction Stop | Out-Null
         }
-        finally {
-            $actionLogPath = Save-ActionLog -Skill 'purge-email' -Entries $log.ToArray() -OutputDirectory $OutputDirectory
+        catch {
+            $msg = $_.Exception.Message
+            if ($msg -match "parameter name 'Purge'") {
+                $msg = "This account doesn't have the Search And Purge role. Add it to a Purview role group that has it, such as Organization Management or Data Investigator. Raw error: $msg"
+            }
+            Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Failed -Actor $session.Account -Detail $msg)
+            throw $msg
+        }
+        # From here the purge is running, whatever happens while we wait on it
+        Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Started -Actor $session.Account -Detail "Query: $query. Items found: $items.")
+        Write-Diagnostic "Purge started on $name ($PurgeType)"
+        try {
+            $purge = & $waitFor $readAction 'Purge'
+            $purgeStatus = if ($purge) { "$($purge.Status)" } else { 'Unknown' }
+        }
+        catch {
+            $purgeStatus = 'Unknown'
+            Write-Diagnostic "Couldn't read the purge status: $($_.Exception.Message)"
+        }
+        if (Test-JobFailed -Status $purgeStatus) {
+            Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Failed -Actor $session.Account -Detail "The service reported $purgeStatus. Some messages may already be deleted. $(Format-UntrustedText -Value $purge.Results -MaxLength 400)")
+        }
+        elseif ($purgeStatus -eq 'Completed') {
+            Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action "Purge$PurgeType" -Target $name -Result Done -Actor $session.Account -Detail (Format-UntrustedText -Value $purge.Results -MaxLength 400))
         }
     }
 
@@ -211,10 +212,12 @@ Invoke-SkillMain -ScriptBlock {
         Export-ReportCsv -Path $csvPath -Records $hits
     }
 
-    $changes = if ($Mode -eq 'Preview' -and "$($search.Status)" -ne 'Completed') { @("Not known yet: the search is still running (status: $($search.Status)). Run the preview again with -SearchName $name to see what a purge would delete") }
+    $changes = if ($Mode -eq 'Preview' -and (Test-JobFailed -Status "$($search.Status)")) { @("Nothing can be purged from this search: it ended with status $($search.Status). Run a new preview") }
+               elseif ($Mode -eq 'Preview' -and "$($search.Status)" -ne 'Completed') { @("Not known yet: the search is still running (status: $($search.Status)). Run the preview again with -SearchName $name to see what a purge would delete") }
                elseif ($Mode -eq 'Preview') { Get-PurgeChangeList -Items $items -Mailboxes $hits -PurgeType $PurgeType }
-               elseif ($purgeStatus -eq 'Completed') { @("Purged ($PurgeType) the messages found by search $name, up to $($script:PurgeLimitPerMailbox) per mailbox, from $($hits.Count) mailboxes") }
-               else { @("Started a $PurgeType purge of the messages found by search $name. Its status wasn't Completed when this script stopped waiting (status: $purgeStatus). It is still running: check it in the Purview portal, and don't start it again") }
+               elseif ($purgeStatus -eq 'Completed') { @("Purged ($PurgeType) the messages found by search $name, up to $($script:PurgeLimitPerMailbox) per mailbox, from $(Get-MailboxCountText -Items $items -Mailboxes $hits)") }
+               elseif (Test-JobFailed -Status $purgeStatus) { @("Started a $PurgeType purge of the messages found by search $name, but the service ended it with status $purgeStatus. Some messages may already be deleted. Check it in the Purview portal, then run a new preview to see what's left") }
+               else { @("Started a $PurgeType purge of the messages found by search $name. Its status wasn't Completed when this script stopped waiting (status: $purgeStatus). It may still be running: check it in the Purview portal, and don't start it again") }
     $notice = Get-ChangeNotice -Mode $Mode -Changes $changes
 
     [pscustomobject]@{

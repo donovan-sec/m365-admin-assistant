@@ -1,10 +1,8 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..' 'lib' 'M365Admin.Common.ps1')
 
-    # CI has no Graph module, and Pester can only mock a command that exists
-    if (-not (Get-Command Invoke-MgGraphRequest -ErrorAction SilentlyContinue)) {
-        function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType, $Body, $Headers) }
-    }
+    # Pester can only mock a command that exists. Always a stub, so the real Graph module never loads
+    function Invoke-MgGraphRequest { param($Method, $Uri, $OutputType, $Body, $Headers) }
 
     # A fake HTTP failure shaped like the ones Graph and Exchange throw
     function New-HttpError {
@@ -309,23 +307,24 @@ Describe 'Get-ChangeNotice' {
     }
 }
 
-Describe 'New-ActionLogEntry and Save-ActionLog' {
-    It 'writes every entry to an owner-only CSV' {
-        $dir = Join-Path $TestDrive 'log'
-        $e = @(
-            (New-ActionLogEntry -Action 'Revoke' -Target 'a@contoso.com' -Result Done -Actor 'admin@contoso.com' -Now ([datetime]::new(2026, 12, 1, 14, 0, 0, [DateTimeKind]::Utc))),
-            (New-ActionLogEntry -Action 'Revoke' -Target '=cmd' -Result Failed -Detail 'boom')
-        )
-        $path = Save-ActionLog -Skill 'test' -Entries $e -OutputDirectory $dir
-        $path | Should -Match 'test_actions_'
+Describe 'New-ActionLogEntry and Add-ActionLogEntry' {
+    BeforeEach { $log = [System.Collections.Generic.List[object]]::new() }
+
+    It 'writes each entry to the CSV as it happens' {
+        $path = Initialize-ReportFile -Skill 'test' -Label 'actions' -OutputDirectory (Join-Path $TestDrive 'log')
+        Add-ActionLogEntry -Log $log -Path $path -Entry (New-ActionLogEntry -Action 'Revoke' -Target 'a@contoso.com' -Result Done -Actor 'admin@contoso.com' -Now ([datetime]::new(2026, 12, 1, 14, 0, 0, [DateTimeKind]::Utc)))
+        @(Import-Csv -LiteralPath $path).Count | Should -Be 1
+        Add-ActionLogEntry -Log $log -Path $path -Entry (New-ActionLogEntry -Action 'Revoke' -Target '=cmd' -Result Failed -Detail 'boom')
         $rows = @(Import-Csv -LiteralPath $path)
         $rows.Count | Should -Be 2
         $rows[0].TimeUtc | Should -Be '2026-12-01T14:00:00Z'
         $rows[1].Target | Should -Be "'=cmd"
+        $log.Count | Should -Be 2
     }
 
-    It 'writes nothing when there were no attempts' {
-        Save-ActionLog -Skill 'test' -Entries @() -OutputDirectory (Join-Path $TestDrive 'empty') | Should -BeNullOrEmpty
+    It 'keeps the entry and does not throw when the file cannot be written' {
+        { Add-ActionLogEntry -Log $log -Path (Join-Path $TestDrive 'gone' 'x.csv') -Entry (New-ActionLogEntry -Action 'Revoke' -Target 'a' -Result Done) } | Should -Not -Throw
+        $log.Count | Should -Be 1
     }
 
     It 'only accepts Done, Failed or Skipped' {

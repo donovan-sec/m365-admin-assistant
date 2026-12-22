@@ -31,7 +31,7 @@ pwsh -NoProfile -File "<skill-dir>/scripts/Invoke-LoginAudit.ps1" -UserPrincipal
 
 Add `-AdminUPN <admin@domain>` if the user tells you which admin account to sign in with.
 
-The script writes a CSV of every event to `~/.m365-admin-skills/reports/` (owner only, outside any project) and prints a JSON summary to stdout. Read the JSON first. Open the CSV only when you need detail to back up a finding.
+The script writes a CSV of every event to `~/.m365-admin-skills/reports/` (owner only on macOS and Linux) and prints a JSON summary to stdout. Read the JSON first. Open the CSV only when you need detail to back up a finding.
 
 ## Report back
 

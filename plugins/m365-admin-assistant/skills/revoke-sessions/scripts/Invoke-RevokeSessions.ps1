@@ -23,11 +23,11 @@
   One or more user principal names or object ids, comma separated. At most 20 per run.
 
 .PARAMETER ConfirmToken
-  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant or the
-  user list differs from the preview.
+  Execute only: the ConfirmToken the preview returned. The run refuses if the tenant, the
+  users or what would happen to each one differ from the preview.
 
 .PARAMETER OutputDirectory
-  Where the action log is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the action log is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to
@@ -43,7 +43,8 @@
   Module: Microsoft.Graph.Authentication
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][ValidateSet('Preview', 'Execute')][string]$Mode,
     [Parameter(Mandatory)][string[]]$User,
@@ -70,8 +71,6 @@ Invoke-SkillMain -ScriptBlock {
     $scopes = @('User.Read.All')
     if ($Mode -eq 'Execute') { $scopes += 'User.RevokeSessions.All' }
     $ctx = Connect-GraphSession -Scopes $scopes -AdminUPN $AdminUPN -UseDeviceCode:$UseDeviceCode
-    $token = Get-ConfirmToken -Skill 'revoke-sessions' -Parts (@("$($ctx.TenantId)") + @($requested | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object))
-    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 2. Look up every user and decide what to do
     $plans = foreach ($r in $requested) {
@@ -87,32 +86,32 @@ Invoke-SkillMain -ScriptBlock {
         Get-RevokePlan -Requested $r -User $u -SignedInAccount "$($ctx.Account)"
     }
     $plans = @($plans)
+    # The token covers what happens to each account, so a change since the preview needs a new one
+    $token = Get-ConfirmToken -Skill 'revoke-sessions' -Parts (@("$($ctx.TenantId)") + @($plans | ForEach-Object { "$($_.Requested)|$($_.Id)|$($_.Plan)".ToLowerInvariant() } | Sort-Object))
+    if ($Mode -eq 'Execute') { Assert-ConfirmToken -Expected $token -Given $ConfirmToken }
 
     # 3. Revoke, only in Execute mode
     $log = [System.Collections.Generic.List[object]]::new()
     $actionLogPath = $null
     if ($Mode -eq 'Execute') {
-        try {
-            foreach ($p in $plans) {
-                if ($p.Plan -ne 'Revoke') {
-                    $log.Add((New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.Requested -Result Skipped -Actor "$($ctx.Account)" -Detail $p.Note))
-                    continue
-                }
-                try {
-                    Invoke-WithRetry -What "Revoke $($p.UserPrincipalName)" -ScriptBlock {
-                        Invoke-MgGraphRequest -Method POST -Uri (Get-GraphUserUri -Identity $p.Id -Path 'revokeSignInSessions') -OutputType PSObject
-                    } | Out-Null
-                    $log.Add((New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.UserPrincipalName -Result Done -Actor "$($ctx.Account)"))
-                    Write-Diagnostic "Revoked sessions for $($p.UserPrincipalName)"
-                }
-                catch {
-                    $log.Add((New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.UserPrincipalName -Result Failed -Actor "$($ctx.Account)" -Detail $_.Exception.Message))
-                    Write-Diagnostic "Failed for $($p.UserPrincipalName): $($_.Exception.Message)"
-                }
+        # Made before the first change, so a run that can't log stops here
+        $actionLogPath = Initialize-ReportFile -Skill 'revoke-sessions' -Label 'actions' -OutputDirectory $OutputDirectory
+        foreach ($p in $plans) {
+            if ($p.Plan -ne 'Revoke') {
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.Requested -Result Skipped -Actor "$($ctx.Account)" -Detail $p.Note)
+                continue
             }
-        }
-        finally {
-            $actionLogPath = Save-ActionLog -Skill 'revoke-sessions' -Entries $log.ToArray() -OutputDirectory $OutputDirectory
+            try {
+                Invoke-WithRetry -What "Revoke $($p.UserPrincipalName)" -ScriptBlock {
+                    Invoke-MgGraphRequest -Method POST -Uri (Get-GraphUserUri -Identity $p.Id -Path 'revokeSignInSessions') -OutputType PSObject
+                } | Out-Null
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.UserPrincipalName -Result Done -Actor "$($ctx.Account)")
+                Write-Diagnostic "Revoked sessions for $($p.UserPrincipalName)"
+            }
+            catch {
+                Add-ActionLogEntry -Log $log -Path $actionLogPath -Entry (New-ActionLogEntry -Action 'RevokeSignInSessions' -Target $p.UserPrincipalName -Result Failed -Actor "$($ctx.Account)" -Detail $_.Exception.Message)
+                Write-Diagnostic "Failed for $($p.UserPrincipalName): $($_.Exception.Message)"
+            }
         }
     }
 

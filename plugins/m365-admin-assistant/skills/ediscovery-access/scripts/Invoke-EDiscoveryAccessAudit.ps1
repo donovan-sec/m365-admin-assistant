@@ -21,7 +21,7 @@
   Purview only: no group expansion and no Entra role holders. The summary is marked incomplete.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional admin account for the sign ins.
@@ -37,7 +37,8 @@
   Modules: ExchangeOnlineManagement 3.x, Microsoft.Graph.Authentication
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [switch]$SkipGraph,
     [string]$OutputDirectory,

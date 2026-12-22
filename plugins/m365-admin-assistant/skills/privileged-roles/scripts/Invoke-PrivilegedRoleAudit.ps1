@@ -14,7 +14,7 @@
   Only GET requests touch tenant data. This script makes no changes to the tenant.
 
 .PARAMETER OutputDirectory
-  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only).
+  Where the CSV is written. Default ~/.m365-admin-skills/reports (owner only on macOS and Linux).
 
 .PARAMETER AdminUPN
   Optional. The account you expect to sign in as; the script stops if the session belongs to
@@ -28,7 +28,8 @@
   Least privileged role: Global Reader. Module: Microsoft.Graph.Authentication
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Parameters are used inside the Invoke-SkillMain scriptblock, which the analyzer cannot follow.')]
-[CmdletBinding()]
+# Named parameters only: a stray space in "a, b" must fail, not land in another parameter
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string]$OutputDirectory,
     [string]$AdminUPN,
