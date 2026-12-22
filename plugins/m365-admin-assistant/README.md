@@ -37,6 +37,28 @@ On Claude Code older than 2.1.275, add the marketplace first with `/plugin marke
 
 One time: install PowerShell 7.6 or later plus the `ExchangeOnlineManagement` and `Microsoft.Graph.Authentication` modules. Claude can walk you through it. Sign in is interactive with your own account, and no passwords or secrets are stored. Reports are saved to `~/.m365-admin-skills/reports/` with owner only permissions.
 
+## What it runs, sends and stores
+
+- **Runs:** the PowerShell scripts in this plugin's `skills/*/scripts` folders, on your machine, through `pwsh`. There are no hooks, no MCP servers and no background processes, and it doesn't install or download anything.
+- **Connects to:** Microsoft only, as you: Microsoft Graph, Exchange Online and Microsoft Purview, through Microsoft's own PowerShell modules.
+- **Changes:** nothing in the seven read only skills. The four incident response skills change your tenant only after a preview and your yes. The `purge-email` preview creates a content search in Purview, which deletes no mail.
+- **Shares with Claude:** each script's summary goes into your Claude conversation so Claude can explain it. That includes names, email addresses and IP addresses from your tenant. Claude opens the detailed CSV only when it needs it to back up a finding. If you ask Claude to look up an IP address, that address goes to the lookup service it uses.
+- **Stores:** CSV reports and action logs in `~/.m365-admin-skills/reports/` until you delete them. The developer receives nothing.
+
+[Privacy policy](https://github.com/donovan-sec/m365-admin-assistant/blob/main/plugins/m365-admin-assistant/PRIVACY.md)
+
+## Troubleshooting
+
+- **A module is not installed:** run the `Install-Module` command in the error message, then ask again.
+- **Graph didn't grant a scope:** an admin needs to consent to that scope for Microsoft Graph Command Line Tools.
+- **"A session is already open as...":** the open session belongs to a different account. Disconnect it, or name the account you want.
+- **The result says it's incomplete:** Claude tells you what it couldn't read, usually a missing role or license. The permissions page linked below lists what each skill needs.
+- **Purview sign in fails on a Mac:** Microsoft only supports `purge-email` and `ediscovery-access` sign in on Windows. It often works on macOS, but use Windows if it doesn't.
+
+## Support
+
+Questions and bugs: https://github.com/donovan-sec/m365-admin-assistant/issues. Please leave tenant data out of issues. Report security problems privately at https://github.com/donovan-sec/m365-admin-assistant/security/advisories/new.
+
 Roles, Graph scopes and licenses for each skill: https://github.com/donovan-sec/m365-admin-assistant/blob/main/docs/permissions.md
 
 Full docs and security model: https://github.com/donovan-sec/m365-admin-assistant

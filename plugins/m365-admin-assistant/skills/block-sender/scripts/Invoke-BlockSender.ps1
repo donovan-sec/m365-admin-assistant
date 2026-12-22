@@ -85,7 +85,7 @@ Invoke-SkillMain -ScriptBlock {
     # 2. The tenant's own domains and the sender entries already in the list
     $accepted = @(Invoke-WithRetry -What 'Get-AcceptedDomain' -ScriptBlock { Get-AcceptedDomain -ErrorAction Stop } | ForEach-Object { "$($_.DomainName)" })
     if (-not (Get-Command New-TenantAllowBlockListItems -ErrorAction SilentlyContinue)) {
-        throw 'The Tenant Allow/Block List cmdlets are not available to this account. It needs Security Administrator (Microsoft Entra), or Organization Management or Security Administrator in Exchange Online.'
+        throw 'The Tenant Allow/Block List cmdlets are not available to this account. It needs the Security Operator role group in the Exchange admin center (least privilege), or Security Administrator or Organization Management.'
     }
     $existing = @(Invoke-WithRetry -What 'Get-TenantAllowBlockListItems' -ScriptBlock { Get-TenantAllowBlockListItems -ListType Sender -ErrorAction Stop })
     Write-Diagnostic "Sender entries already in the list: $($existing.Count)"

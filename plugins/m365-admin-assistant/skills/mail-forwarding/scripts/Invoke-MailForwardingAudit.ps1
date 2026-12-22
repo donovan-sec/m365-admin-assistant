@@ -48,6 +48,9 @@ $ErrorActionPreference = 'Stop'
 
 # Only the JSON summary reaches stdout; warnings and host output go to stderr
 Invoke-SkillMain -ScriptBlock {
+    # pwsh -File passes "a.com,b.com" as one string
+    $PartnerDomains = ConvertTo-InputList -Value $PartnerDomains
+
     # 1. Sign in (interactive or existing session only, never stored secrets)
     $exo = Connect-ExoSession -AdminUPN $AdminUPN
 

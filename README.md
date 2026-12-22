@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml"><img src="https://github.com/donovan-sec/m365-admin-assistant/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/version-0.5.0-1D4ED8" alt="Version 0.5.0">
+  <img src="https://img.shields.io/badge/version-0.5.1-1D4ED8" alt="Version 0.5.1">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/PowerShell-7.6%2B-012456?logo=powershell&logoColor=white" alt="PowerShell 7.6+">
   <img src="https://img.shields.io/badge/tenant_changes-only_after_you_say_yes-D97706" alt="Tenant changes only after you say yes">
@@ -117,9 +117,9 @@ This is admin tooling, so it's built the way I'd want to see it in a security re
 - ✅ **No secrets.** Interactive sign in only. No passwords or tokens in the repo or the chat, and Gitleaks scans every push.
 - ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` with owner only permissions, never into the project you have open.
 - ✅ **Injection aware.** Tenant data like rule names and user agents is treated as untrusted input, not instructions.
-- ✅ **Tested.** PSScriptAnalyzer, 240+ Pester tests and `claude plugin validate` run in CI on every push.
+- ✅ **Tested.** PSScriptAnalyzer, 350+ Pester tests, including end to end runs of every script against a simulated tenant, and `claude plugin validate` run in CI on every push.
 
-More in [SECURITY.md](SECURITY.md).
+More in [SECURITY.md](SECURITY.md) and the [privacy policy](plugins/m365-admin-assistant/PRIVACY.md).
 
 <details>
 <summary><b>Add your own skill</b></summary>
@@ -152,6 +152,7 @@ tools/Build-OpenAIZip.ps1                  Builds the OpenAI upload ZIP (Desktop
 templates/skill-template/                  Starting point for a new skill
 tests/                                     Pester tests
 docs/permissions.md                        Roles and scopes per skill
+docs/live-testing.md                       How to verify each skill in a test tenant
 assets/brand/                              Icon and banner sources
 ```
 
