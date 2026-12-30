@@ -1,6 +1,6 @@
 # Permissions by skill
 
-Every skill documents the smallest role or scope it needs, checked against Microsoft's documentation. None of them require Global Admin. Skills that change the tenant ask for their write scopes only on the real run; the preview signs in with read scopes. "Verified live" means the skill has been run end to end against a real tenant with the role listed; until then, the role comes from Microsoft's docs and the skill has only been tested offline.
+Every skill documents the smallest role or scope it needs, checked against Microsoft's documentation. None of them require Global Admin. The plugin is read-only by default for investigation. The four skills that change the tenant are gated behind a preview, an explicit confirmation, and an audit log. Those skills ask for their write scopes only on the real run; the preview signs in with read scopes. "Verified live" means the skill has been run end to end against a real tenant with the role listed; until then, the role comes from Microsoft's docs and the skill has only been tested offline.
 
 | Skill | Changes tenant | Modules | Least-privilege role | Graph delegated scopes | License | Verified live |
 |---|---|---|---|---|---|---|
