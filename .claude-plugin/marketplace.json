@@ -1,6 +1,6 @@
 {
   "name": "donovan-sec",
-  "description": "Microsoft 365 admin skills for Claude. Ask in plain English and Claude runs the PowerShell for you. Read-only by default for investigation. The few changing actions are gated behind a preview, an explicit confirmation, and an audit log.",
+  "description": "Microsoft 365 admin skills for Claude. Ask in plain English and Claude runs the PowerShell for you with least privilege. Investigation is read-only by default. The few actions that change anything need a preview and an explicit confirmation, and every one is logged.",
   "owner": {
     "name": "Donovan Farrell",
     "url": "https://donovan-farrell.com"
@@ -9,7 +9,7 @@
     {
       "name": "m365-admin-assistant",
       "source": "./plugins/m365-admin-assistant",
-      "description": "Run Microsoft 365 admin PowerShell by asking Claude in plain English, no command line needed. Read-only by default for investigation: audits of sign-ins, mail forwarding, admin roles, stale accounts, MFA gaps, risky users and eDiscovery access. The few changing actions (sign users out, block senders, purge phishing, contain a hacked account) are gated behind a preview, an explicit confirmation, and an audit log.",
+      "description": "Run Microsoft 365 admin PowerShell by asking Claude in plain English, no command line needed. Investigation is read-only by default: audits of sign-ins, mail forwarding, admin roles, stale accounts, MFA gaps, risky users and eDiscovery access. The few actions that change anything (sign users out, block senders, purge phishing, contain a hacked account) need a preview and an explicit confirmation, and every one is logged.",
       "category": "productivity",
       "keywords": [
         "microsoft-365",

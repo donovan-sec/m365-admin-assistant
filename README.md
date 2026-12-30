@@ -22,7 +22,7 @@
 
 A lot of Microsoft 365 admin work only really works in PowerShell. The portals cap sign in history at about 30 days, hide inbox rules, and show admin roles one at a time. So you end up digging through old scripts, looking up cmdlet parameters and pasting JSON into Excel.
 
-M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. It is read-only by default for investigation. When something goes wrong, a few skills can also act: sign a user out, block a phishing sender, pull the email out of every mailbox, lock down a hacked account. Those changing actions are gated behind a preview, an explicit confirmation, and an audit log.
+M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. Investigation is read-only by default. When something goes wrong, a few skills can also act: sign a user out, block a phishing sender, pull the email out of every mailbox, lock down a hacked account. Those actions need a preview and your explicit yes, and every one is logged.
 
 It's built for small IT teams, often one to three people covering all of Microsoft 365, who'd rather not drop to a shell, and for admins who were never comfortable there in the first place.
 
@@ -80,7 +80,7 @@ $logs | ForEach-Object { $_.AuditData | ConvertFrom-Json } |
 | ⛔ | [`block-sender`](plugins/m365-admin-assistant/skills/block-sender/SKILL.md) | "Block billing@evil.example for 30 days" | Security Operator |
 | 🧹 | [`purge-email`](plugins/m365-admin-assistant/skills/purge-email/SKILL.md) | "Pull the 'Invoice overdue' phishing email out of every mailbox" | Compliance Search and Search And Purge (Purview) |
 
-These four are gated behind a preview, an explicit confirmation, and an audit log. They always run a preview first, tell you exactly what will change, and wait for your yes. Then they log every action to a private CSV.
+These four always run a preview first, tell you exactly what will change, and wait for your yes. Then they log every action to a private CSV.
 
 You can also call a skill directly, like `/m365-admin-assistant:login-audit jdoe@contoso.com 180`. Every role, Graph scope, license and Microsoft source is in [docs/permissions.md](docs/permissions.md), along with which skills have been verified against a live tenant.
 
@@ -112,7 +112,7 @@ When a skill needs to connect, you get Microsoft's normal sign in window and sig
 
 This is admin tooling, so it's built the way I'd want to see it in a security review.
 
-- ✅ **Read-only by default for investigation.** Seven skills only read. The four incident response skills are gated behind a preview, an explicit confirmation, and an audit log. They warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. [How it works](docs/permissions.md#skills-that-change-the-tenant).
+- ✅ **Read-only by default.** Seven skills only read. The four incident response skills warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. [How it works](docs/permissions.md#skills-that-change-the-tenant).
 - ✅ **Least privilege.** Each skill asks for the smallest role that works. None needs Global Admin.
 - ✅ **No secrets.** Interactive sign in only. No passwords or tokens in the repo or the chat, and Gitleaks scans every push.
 - ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` by default, outside the project you have open. On macOS and Linux only your account can read them.
