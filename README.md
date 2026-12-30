@@ -22,7 +22,7 @@
 
 A lot of Microsoft 365 admin work only really works in PowerShell. The portals cap sign in history at about 30 days, hide inbox rules, and show admin roles one at a time. So you end up digging through old scripts, looking up cmdlet parameters and pasting JSON into Excel.
 
-M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. Investigation is read-only by default. When something goes wrong, a few skills can also act: sign a user out, block a phishing sender, pull the email out of every mailbox, lock down a hacked account. Those actions need a preview and your explicit yes, and every one is logged.
+M365 Admin Assistant wraps that PowerShell as Claude skills. You ask a question, Claude picks the right script, runs it with the least privilege it needs, and explains the results. Investigation is read-only by default. When something goes wrong, four skills can also act: sign a user out, block a phishing sender, pull the email out of every mailbox, lock down a hacked account. Those actions need a preview and your explicit yes, and every one is logged.
 
 It's built for small IT teams, often one to three people covering all of Microsoft 365, who'd rather not drop to a shell, and for admins who were never comfortable there in the first place.
 
@@ -112,10 +112,10 @@ When a skill needs to connect, you get Microsoft's normal sign in window and sig
 
 This is admin tooling, so it's built the way I'd want to see it in a security review.
 
-- ✅ **Read-only by default.** Seven skills only read. The four incident response skills warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. [How it works](docs/permissions.md#skills-that-change-the-tenant).
+- ✅ **Read-only by default.** Seven skills only read. The four incident response skills warn you up front, preview exactly what they'll change, wait for your OK, and log every action. Claude Code also asks permission before the real run. The `purge-email` preview is the exception: it creates and starts a Purview content search before approval. It deletes no mail, but the search stays in Purview until someone removes it. [How it works](docs/permissions.md#skills-that-change-the-tenant).
 - ✅ **Least privilege.** Each skill asks for the smallest role that works. None needs Global Admin.
 - ✅ **No secrets.** Interactive sign in only. No passwords or tokens in the repo or the chat, and Gitleaks scans every push.
-- ✅ **Your data stays put.** Reports go to `~/.m365-admin-skills/reports/` by default, outside the project you have open. On macOS and Linux only your account can read them.
+- ✅ **Reports stay on your machine.** Reports are saved locally in `~/.m365-admin-skills/reports/` by default, outside the project you have open. On macOS and Linux only your account can read them. The summaries Claude reads go to Anthropic as part of the conversation. Optional IP lookups go to whatever search or lookup service Claude uses. See the [privacy policy](plugins/m365-admin-assistant/PRIVACY.md).
 - ✅ **Injection aware.** Tenant data like rule names and user agents is treated as untrusted input, not instructions.
 - ✅ **Tested.** PSScriptAnalyzer, 350+ Pester tests, including end to end runs of every script against a simulated tenant, and `claude plugin validate` run in CI on every push.
 
