@@ -1,0 +1,26 @@
+{
+  "name": "m365-admin-assistant-pilot",
+  "displayName": "M365 Admin Assistant (pilot)",
+  "description": "Pilot of a Markdown-only build of M365 Admin Assistant, for checking the plugin directory's rules. Two skills: a read-only sign-in audit and a gated sign-out of users. The PowerShell ships as text that Claude saves locally, checks by hash and runs with your permission.",
+  "version": "0.6.0-pilot.1",
+  "author": {
+    "name": "Donovan Farrell",
+    "url": "https://donovan-farrell.com"
+  },
+  "homepage": "https://github.com/donovan-sec/m365-admin-assistant",
+  "repository": "https://github.com/donovan-sec/m365-admin-assistant",
+  "license": "MIT",
+  "icon": ".claude-plugin/icon.png",
+  "keywords": [
+    "microsoft-365",
+    "m365",
+    "entra-id",
+    "exchange-online",
+    "powershell",
+    "sysadmin",
+    "it-admin",
+    "security",
+    "audit",
+    "incident-response"
+  ]
+}
